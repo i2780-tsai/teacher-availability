@@ -1,0 +1,1294 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教師可排課時間收集與統整系統</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC 與 Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- 引入 Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans TC"', 'Inter', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* 自訂捲軸樣式，讓表格在行動裝置上更美觀 */
+        .custom-scrollbar::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: #f1f5f9;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+        /* 點擊格子的平滑過渡效果 */
+        .slot-cell {
+            transition: all 0.15s ease-in-out;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* 搜尋高亮動畫 */
+        @keyframes pulse-border {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.7); }
+            50% { box-shadow: 0 0 0 5px rgba(79, 70, 229, 0.3); }
+        }
+        .highlight-teacher {
+            animation: pulse-border 2s infinite;
+            z-index: 10;
+            position: relative;
+        }
+        @keyframes pulse-border-amber {
+            0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.85); }
+            50% { box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.35); }
+        }
+        .highlight-teacher-rest {
+            animation: pulse-border-amber 2s infinite;
+            z-index: 10;
+            position: relative;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col font-sans antialiased">
+
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between py-4 gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+                        <i data-lucide="calendar-check-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-slate-900 tracking-tight leading-tight">教師可排課時間收集與統整系統</h1>
+                        <p class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5">
+                            <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                            <span id="sync-status-text">正在連線至雲端資料庫...</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- 頁籤切換 -->
+                <nav class="flex p-1 bg-slate-100 rounded-xl self-start sm:self-auto w-full sm:w-auto" aria-label="Tabs">
+                    <button id="tab-btn-input" onclick="switchTab('input')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm">
+                        <i data-lucide="edit-3" class="w-4 h-4"></i>
+                        教師填寫時間
+                    </button>
+                    <button id="tab-btn-overview" onclick="switchTab('overview')" class="flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900">
+                        <i data-lucide="layout-grid" class="w-4 h-4"></i>
+                        排課統整總覽
+                        <span id="nav-teacher-count" class="ml-1 px-2 py-0.5 text-xs bg-slate-200 text-slate-700 rounded-full font-bold">0</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+    </header>
+
+    <!-- 主要內容區塊 -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+
+        <!-- 頁籤一：教師填寫時間 -->
+        <section id="view-input" class="space-y-6">
+            <!-- 說明卡片 -->
+            <div class="bg-indigo-50 border border-indigo-100 rounded-2xl p-4 sm:p-5 flex items-start gap-3.5">
+                <i data-lucide="info" class="w-5 h-5 text-indigo-600 shrink-0 mt-0.5"></i>
+                <div class="text-sm text-indigo-900 space-y-1.5">
+                    <p class="font-semibold">填寫與點按說明</p>
+                    <p class="text-indigo-700/90 leading-relaxed">
+                        請輸入您的姓名，並直接點按下方課表網格來切換時段狀態：
+                    </p>
+                    <ul class="text-indigo-800/90 space-y-1 list-disc list-inside text-xs sm:text-sm">
+                        <li><strong class="text-emerald-700">點按 1 次（綠色）</strong>：可排課</li>
+                        <li><strong class="text-amber-700">點按 2 次（黃色）</strong>：有時間但希望休息</li>
+                        <li><strong class="text-slate-600">點按 3 次（白色）</strong>：恢復為不方便排課</li>
+                    </ul>
+                    <p class="text-indigo-700/80 text-xs pt-0.5">若需修改已提交的資料，輸入相同姓名重新送出即可覆蓋更新。</p>
+                </div>
+            </div>
+
+            <!-- 表單主卡片 -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <!-- 基本資料區 -->
+                <div class="p-5 sm:p-6 border-b border-slate-100 bg-slate-50/50">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div>
+                            <label for="teacher-name" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                教師姓名 <span class="text-rose-500">*</span>
+                            </label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                    <i data-lucide="user" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <input type="text" id="teacher-name" placeholder="例如：王大明 老師" 
+                                    class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                            </div>
+                            <p id="edit-mode-hint" class="hidden mt-1.5 text-xs text-amber-600 font-medium flex items-center gap-1">
+                                <i data-lucide="alert-circle" class="w-3.5 h-3.5"></i>
+                                系統偵測到此姓名已有紀錄，送出時將詢問是否覆蓋更新。
+                            </p>
+                        </div>
+                        <div>
+                            <label for="teacher-note" class="block text-sm font-semibold text-slate-700 mb-1.5">
+                                備註說明 <span class="text-slate-400 font-normal">(選填)</span>
+                            </label>
+                            <div class="relative">
+                                <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                                    <i data-lucide="message-square" class="w-4 h-4 text-slate-400"></i>
+                                </div>
+                                <input type="text" id="teacher-note" placeholder="例如：偏好連續排課、週三下午需開會等" 
+                                    class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-shadow">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 課表網格工具列 -->
+                <div class="px-5 sm:px-6 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100">
+                    <div class="flex flex-wrap items-center gap-3 text-xs sm:text-sm font-semibold text-slate-800">
+                        <span class="flex items-center gap-1.5">
+                            <i data-lucide="calendar" class="w-4 h-4 text-indigo-600"></i>
+                            <span>點按圖例：</span>
+                        </span>
+                        <div class="flex flex-wrap items-center gap-2 text-xs font-medium">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-slate-500">
+                                <span class="w-2.5 h-2.5 rounded-full bg-slate-200 inline-block"></span>
+                                未點按：不方便
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700">
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                                點 1 次（綠色）：可排課
+                            </span>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-800">
+                                <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                                點 2 次（黃色）：希望休息
+                            </span>
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="selectAllSlots(1)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">
+                            <i data-lucide="check-square" class="w-3.5 h-3.5"></i>
+                            全部設為可排課
+                        </button>
+                        <button type="button" onclick="selectAllSlots(0)" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-100 hover:bg-slate-200 border border-slate-200 rounded-lg transition-colors">
+                            <i data-lucide="square" class="w-3.5 h-3.5"></i>
+                            全部清除
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 互動式週課表網格 -->
+                <div class="p-4 sm:p-6 overflow-x-auto custom-scrollbar">
+                    <table class="w-full min-w-[640px] border-separate border-spacing-2">
+                        <thead>
+                            <tr>
+                                <th class="w-32 text-left text-xs font-bold text-slate-500 uppercase tracking-wider px-2 py-2">時段 / 星期</th>
+                                <!-- 星期標題由 JS 動態產生，包含全選/取消按鈕 -->
+                            </tr>
+                        </thead>
+                        <tbody id="input-grid-body">
+                            <!-- 時段格子由 JS 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- 底部送出列 -->
+                <div class="px-5 sm:px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex flex-wrap items-center gap-4 text-sm text-slate-600">
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span>
+                            <span>已選可排課：<strong id="selected-avail-count" class="text-base font-bold text-emerald-600 mx-0.5">0</strong> 時段</span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="w-3 h-3 rounded-full bg-amber-400 inline-block"></span>
+                            <span>有時間但希望休息：<strong id="selected-rest-count" class="text-base font-bold text-amber-600 mx-0.5">0</strong> 時段</span>
+                        </div>
+                        <span class="text-slate-400 text-xs">(共 30 個時段)</span>
+                    </div>
+                    <div class="flex items-center gap-3 w-full sm:w-auto">
+                        <button type="button" onclick="resetForm()" class="flex-1 sm:flex-none px-4 py-2.5 text-sm font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-xl transition-colors">
+                            重設表單
+                        </button>
+                        <button type="button" id="submit-btn" onclick="handleSubmit()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] rounded-xl shadow-sm transition-all">
+                            <i data-lucide="send" class="w-4 h-4"></i>
+                            送出時間
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- 頁籤二：排課統整總覽 -->
+        <section id="view-overview" class="hidden space-y-6">
+            <!-- 頂部統計卡片 -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="users" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">已填寫教師總數</p>
+                        <p id="stat-total-teachers" class="text-2xl font-bold text-slate-900 mt-0.5">0 <span class="text-sm font-normal text-slate-500">位</span></p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="check-circle-2" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">總「可排課」人次</p>
+                        <p id="stat-total-avail" class="text-2xl font-bold text-emerald-700 mt-0.5">0 <span class="text-sm font-normal text-slate-500">人次</span></p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="coffee" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">總「希望休息」人次</p>
+                        <p id="stat-total-rest" class="text-2xl font-bold text-amber-600 mt-0.5">0 <span class="text-sm font-normal text-slate-500">人次</span></p>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex items-center gap-4">
+                    <div class="w-12 h-12 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="flame" class="w-6 h-6"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">最佳排課時段</p>
+                        <p id="stat-hot-slot" class="text-base font-bold text-slate-900 mt-1 truncate">尚無資料</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 時段統整總表（熱度圖） -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i data-lucide="grid" class="w-5 h-5 text-indigo-600"></i>
+                            時段統整總表（熱度圖）
+                        </h2>
+                        <p class="text-xs text-slate-500 mt-1">顏色越深代表可排課教師越多。點擊任一時段格子可查看詳細名單與備註。</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-3">
+                        <!-- 搜尋/篩選特定教師 -->
+                        <div class="relative flex-1 sm:flex-none min-w-[200px]">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i data-lucide="search" class="w-4 h-4 text-slate-400"></i>
+                            </div>
+                            <select id="filter-teacher-select" onchange="applyTeacherFilter()" class="w-full pl-9 pr-8 py-2 bg-slate-50 border border-slate-200 rounded-xl text-sm font-medium text-slate-700 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none appearance-none cursor-pointer">
+                                <option value="">高亮篩選特定教師...</option>
+                            </select>
+                            <div class="absolute inset-y-0 right-0 pr-2.5 flex items-center pointer-events-none">
+                                <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
+                            </div>
+                        </div>
+                        <button type="button" onclick="clearTeacherFilter()" id="clear-filter-btn" class="hidden px-3 py-2 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition-colors">
+                            清除篩選
+                        </button>
+
+                        <!-- 匯出 CSV 按鈕 -->
+                        <button type="button" onclick="exportToCSV()" class="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition-colors shadow-sm">
+                            <i data-lucide="download" class="w-4 h-4"></i>
+                            匯出 CSV (Excel)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 色階圖例 -->
+                <div class="px-5 sm:px-6 py-2.5 bg-slate-50/70 border-b border-slate-100 flex flex-wrap items-center gap-4 text-xs text-slate-600">
+                    <span class="font-semibold">熱度圖例：</span>
+                    <div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-slate-50 border border-slate-200 inline-block"></span> 0 人</div>
+                    <div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-100 border border-emerald-200 inline-block"></span> 少</div>
+                    <div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-300 border border-emerald-400 inline-block"></span> 中</div>
+                    <div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-500 border border-emerald-600 inline-block"></span> 多</div>
+                    <div class="flex items-center gap-1.5"><span class="w-4 h-4 rounded bg-emerald-700 border border-emerald-800 inline-block"></span> 最多</div>
+                </div>
+
+                <!-- 總表容器 -->
+                <div class="p-4 sm:p-6 overflow-x-auto custom-scrollbar">
+                    <table class="w-full min-w-[780px] border-separate border-spacing-2">
+                        <thead>
+                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                            <th class="px-6 py-3.5">教師姓名</th>
+                            <th class="px-6 py-3.5">可排課 / 希望休息</th>
+                            <th class="px-6 py-3.5">備註說明</th>
+                            <th class="px-6 py-3.5">最後更新時間</th>
+                            <th class="px-6 py-3.5 text-right">操作</th>
+                        </tr>
+                    </thead>
+                        <tbody id="overview-grid-body">
+                            <!-- 由 JS 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 已提交教師清單 -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="p-5 sm:p-6 border-b border-slate-100 flex items-center justify-between">
+                    <h2 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                        <i data-lucide="list-checks" class="w-5 h-5 text-indigo-600"></i>
+                        已提交教師清單
+                    </h2>
+                    <span id="list-count-badge" class="text-xs font-semibold px-2.5 py-1 bg-slate-100 text-slate-600 rounded-full">共 0 位</span>
+                </div>
+
+                <div class="overflow-x-auto custom-scrollbar">
+                    <table class="w-full text-left border-collapse min-w-[640px]">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
+                                <th class="px-6 py-3.5">教師姓名</th>
+                                <th class="px-6 py-3.5">可排時段數</th>
+                                <th class="px-6 py-3.5">備註說明</th>
+                                <th class="px-6 py-3.5">最後更新時間</th>
+                                <th class="px-6 py-3.5 text-right">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="teachers-list-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- 由 JS 動態產生 -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 頁尾 -->
+    <footer class="py-6 text-center text-xs text-slate-400 border-t border-slate-200 bg-white mt-auto">
+        教師可排課時間收集與統整系統 &bull; 資料透過雲端即時同步
+    </footer>
+
+    <!-- 時段詳細名單 Modal -->
+    <div id="slot-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 id="modal-slot-title" class="text-lg font-bold text-slate-900">週一 09:00 - 10:00</h3>
+                    <p id="modal-slot-subtitle" class="text-xs text-slate-500 mt-0.5">可排課教師詳細名單</p>
+                </div>
+                <button onclick="closeModal('slot-detail-modal')" class="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-200 rounded-xl transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="modal-slot-content" class="p-6 overflow-y-auto custom-scrollbar space-y-3">
+                <!-- 名單由 JS 動態填入 -->
+            </div>
+            <div class="px-6 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end">
+                <button onclick="closeModal('slot-detail-modal')" class="px-4 py-2 text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition-colors">
+                    關閉
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 自訂確認對話框 Modal (取代 window.confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="p-6">
+                <div class="flex items-start gap-4">
+                    <div id="confirm-icon-bg" class="w-10 h-10 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                        <i id="confirm-icon" data-lucide="alert-triangle" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 id="confirm-title" class="text-base font-bold text-slate-900">確認操作</h3>
+                        <p id="confirm-message" class="text-sm text-slate-600 mt-1.5 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
+                <button id="confirm-cancel-btn" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition-colors">
+                    取消
+                </button>
+                <button id="confirm-ok-btn" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors">
+                    確定
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast 通知訊息容器 -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Firebase SDK 與主要應用程式邏輯 -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // -------------------------------------------------------------------
+        // 1. 常數與狀態設定
+        // -------------------------------------------------------------------
+        const DAYS = [
+            { id: 'Mon', label: '週一' },
+            { id: 'Tue', label: '週二' },
+            { id: 'Wed', label: '週三' },
+            { id: 'Thu', label: '週四' },
+            { id: 'Fri', label: '週五' }
+        ];
+
+        const TIME_SLOTS = [
+            { id: '09-10', label: '09:00 - 10:00' },
+            { id: '10-11', label: '10:00 - 11:00' },
+            { id: '11-12', label: '11:00 - 12:00' },
+            { id: '12-13', label: '12:00 - 13:00' },
+            { id: '13-14', label: '13:00 - 14:00' },
+            { id: '14-15', label: '14:00 - 15:00' }
+        ];
+
+        // 產生所有時段鍵值 (共 30 個)
+        const ALL_SLOT_KEYS = [];
+        DAYS.forEach(d => TIME_SLOTS.forEach(t => ALL_SLOT_KEYS.push(`${d.id}_${t.id}`)));
+
+        // 全域狀態
+        // slotStates: { [slotKey]: 0 | 1 | 2 } (0: 不方便, 1: 可排課(綠), 2: 有時間但希望休息(黃))
+        let slotStates = {};
+        let teachersData = [];         // 從 Firestore 同步回來的所有教師資料
+        let filterTeacherName = '';    // 目前在總表高亮篩選的教師姓名
+        let db = null;
+        let auth = null;
+        let currentUser = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'teacher-schedule-app';
+        const COLLECTION_NAME = 'teacher_schedules';
+
+        // 向下相容解析函式：將舊版陣列格式或新版 Map 格式統一轉為 { [slotKey]: 1 | 2 }
+        function normalizeTeacherSlots(teacher) {
+            const map = {};
+            if (!teacher || !teacher.slots) return map;
+            if (Array.isArray(teacher.slots)) {
+                teacher.slots.forEach(k => {
+                    if (ALL_SLOT_KEYS.includes(k)) map[k] = 1;
+                });
+            } else if (typeof teacher.slots === 'object') {
+                Object.entries(teacher.slots).forEach(([k, val]) => {
+                    if (ALL_SLOT_KEYS.includes(k) && (val === 1 || val === 2)) {
+                        map[k] = val;
+                    }
+                });
+            }
+            return map;
+        }
+
+        // 計算某位教師的可排課與希望休息數量
+        function countTeacherStates(teacher) {
+            const map = normalizeTeacherSlots(teacher);
+            let avail = 0;
+            let rest = 0;
+            Object.values(map).forEach(v => {
+                if (v === 1) avail++;
+                else if (v === 2) rest++;
+            });
+            return { avail, rest, map };
+        }
+
+        // -------------------------------------------------------------------
+        // 2. 初始化 Firebase 與即時同步
+        // -------------------------------------------------------------------
+        async function initFirebase() {
+            const statusDot = document.getElementById('sync-status-dot');
+            const statusText = document.getElementById('sync-status-text');
+
+            try {
+                const firebaseConfig = JSON.parse(__firebase_config);
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                // 遵守 RULE 3: 先驗證身分
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                currentUser = auth.currentUser;
+
+                if (!currentUser) {
+                    throw new Error('無法取得使用者驗證資訊');
+                }
+
+                // 狀態更新為已連線
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+                statusText.textContent = '雲端即時同步中';
+
+                // 遵守 RULE 1 & 2: 使用嚴格路徑與簡單查詢
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME);
+                onSnapshot(colRef, (snapshot) => {
+                    const list = [];
+                    snapshot.forEach((docSnap) => {
+                        list.push({ id: docSnap.id, ...docSnap.data() });
+                    });
+                    // 在前端記憶體依最後更新時間排序 (新到舊)
+                    list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                    teachersData = list;
+                    checkDuplicateNameHint();
+                    updateOverviewUI();
+                }, (error) => {
+                    console.error('Firestore 監聽錯誤:', error);
+                    statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+                    statusText.textContent = '資料同步失敗';
+                    showToast('讀取雲端資料時發生錯誤', 'error');
+                });
+
+            } catch (error) {
+                console.error('Firebase 初始化失敗:', error);
+                statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+                statusText.textContent = '連線失敗';
+                showToast('無法連線至雲端資料庫，請重新整理頁面', 'error');
+            }
+        }
+
+        // -------------------------------------------------------------------
+        // 3. 介面渲染：教師填寫時間頁籤
+        // -------------------------------------------------------------------
+        function renderInputGrid() {
+            const tableHeadRow = document.querySelector('#view-input table thead tr');
+            const tbody = document.getElementById('input-grid-body');
+
+            // 產生星期標題與「全選/休息/清除」循環按鈕
+            tableHeadRow.innerHTML = `<th class="w-32 text-left text-xs font-bold text-slate-500 uppercase tracking-wider px-2 py-2">時段 / 星期</th>`;
+            DAYS.forEach(day => {
+                const th = document.createElement('th');
+                th.className = 'text-center bg-slate-100 rounded-xl px-2 py-2.5 min-w-[100px]';
+                th.innerHTML = `
+                    <div class="flex flex-col items-center gap-1.5">
+                        <span class="text-sm font-bold text-slate-700">${day.label}</span>
+                        <button type="button" onclick="toggleDayColumn('${day.id}')" title="點擊依序切換整欄：可排課 → 希望休息 → 清除" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white border border-slate-200 text-slate-600 hover:text-indigo-600 hover:border-indigo-300 transition-colors">
+                            切換整欄
+                        </button>
+                    </div>
+                `;
+                tableHeadRow.appendChild(th);
+            });
+
+            // 產生各時段列
+            tbody.innerHTML = '';
+            let availCount = 0;
+            let restCount = 0;
+
+            TIME_SLOTS.forEach(slot => {
+                const tr = document.createElement('tr');
+                let rowHtml = `
+                    <td class="text-xs sm:text-sm font-semibold text-slate-600 px-2 py-2 whitespace-nowrap">
+                        ${slot.label}
+                    </td>
+                `;
+
+                DAYS.forEach(day => {
+                    const key = `${day.id}_${slot.id}`;
+                    const state = slotStates[key] || 0;
+                    if (state === 1) availCount++;
+                    if (state === 2) restCount++;
+
+                    let btnClass = 'bg-white border-slate-200 text-slate-300 hover:border-slate-300 hover:bg-slate-50';
+                    let iconName = 'circle';
+                    let iconColor = 'text-slate-300';
+                    let labelText = '不方便';
+                    let labelColor = 'text-slate-400';
+
+                    if (state === 1) {
+                        btnClass = 'bg-emerald-50 border-emerald-500 text-emerald-800 shadow-sm hover:bg-emerald-100/70';
+                        iconName = 'check-circle-2';
+                        iconColor = 'text-emerald-600';
+                        labelText = '可排課';
+                        labelColor = 'text-emerald-700';
+                    } else if (state === 2) {
+                        btnClass = 'bg-amber-50 border-amber-400 text-amber-900 shadow-sm hover:bg-amber-100/70';
+                        iconName = 'coffee';
+                        iconColor = 'text-amber-500';
+                        labelText = '希望休息';
+                        labelColor = 'text-amber-800';
+                    }
+
+                    rowHtml += `
+                        <td>
+                            <button type="button" data-slot="${key}" onclick="toggleSlot('${key}')"
+                                class="slot-cell w-full h-14 sm:h-16 rounded-xl border-2 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${btnClass}">
+                                <i data-lucide="${iconName}" class="w-5 h-5 ${iconColor}"></i>
+                                <span class="text-[11px] font-semibold ${labelColor}">
+                                    ${labelText}
+                                </span>
+                            </button>
+                        </td>
+                    `;
+                });
+                tr.innerHTML = rowHtml;
+                tbody.appendChild(tr);
+            });
+
+            document.getElementById('selected-avail-count').textContent = availCount;
+            document.getElementById('selected-rest-count').textContent = restCount;
+            lucide.createIcons();
+        }
+
+        // 切換單一時段（三態循環：0 -> 1 -> 2 -> 0）
+        window.toggleSlot = function(key) {
+            const current = slotStates[key] || 0;
+            const next = (current + 1) % 3;
+            if (next === 0) {
+                delete slotStates[key];
+            } else {
+                slotStates[key] = next;
+            }
+            renderInputGrid();
+        };
+
+        // 切換整欄（星期）：若未全為 1 則設為 1；若全為 1 則設為 2；若全為 2 則清除為 0
+        window.toggleDayColumn = function(dayId) {
+            const dayKeys = TIME_SLOTS.map(t => `${dayId}_${t.id}`);
+            const allAvail = dayKeys.every(k => slotStates[k] === 1);
+            const allRest = dayKeys.every(k => slotStates[k] === 2);
+
+            if (allAvail) {
+                dayKeys.forEach(k => slotStates[k] = 2);
+            } else if (allRest) {
+                dayKeys.forEach(k => delete slotStates[k]);
+            } else {
+                dayKeys.forEach(k => slotStates[k] = 1);
+            }
+            renderInputGrid();
+        };
+
+        // 全部設為可排課或清除
+        window.selectAllSlots = function(targetState) {
+            slotStates = {};
+            if (targetState === 1 || targetState === 2) {
+                ALL_SLOT_KEYS.forEach(k => slotStates[k] = targetState);
+            }
+            renderInputGrid();
+        };
+
+        // 重設表單
+        window.resetForm = function() {
+            document.getElementById('teacher-name').value = '';
+            document.getElementById('teacher-note').value = '';
+            slotStates = {};
+            checkDuplicateNameHint();
+            renderInputGrid();
+        };
+
+        // 偵測同名提示
+        function checkDuplicateNameHint() {
+            const nameInput = document.getElementById('teacher-name').value.trim();
+            const hint = document.getElementById('edit-mode-hint');
+            const exists = teachersData.some(t => t.name === nameInput && nameInput !== '');
+            if (exists) {
+                hint.classList.remove('hidden');
+            } else {
+                hint.classList.add('hidden');
+            }
+        }
+        document.getElementById('teacher-name').addEventListener('input', checkDuplicateNameHint);
+
+        // 送出時間到 Firestore
+        window.handleSubmit = async function() {
+            if (!db || !currentUser) {
+                showToast('尚未連線至雲端資料庫，請稍後再試', 'error');
+                return;
+            }
+
+            const name = document.getElementById('teacher-name').value.trim();
+            const note = document.getElementById('teacher-note').value.trim();
+
+            if (!name) {
+                showToast('請輸入「教師姓名」', 'warning');
+                document.getElementById('teacher-name').focus();
+                return;
+            }
+
+            // 以姓名安全編碼作為文件 ID，方便覆蓋更新
+            const existingTeacher = teachersData.find(t => t.name === name);
+            const availCount = Object.values(slotStates).filter(v => v === 1).length;
+            const restCount = Object.values(slotStates).filter(v => v === 2).length;
+            
+            const performSave = async () => {
+                const submitBtn = document.getElementById('submit-btn');
+                const originalText = submitBtn.innerHTML;
+                submitBtn.disabled = true;
+                submitBtn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 儲存中...`;
+                lucide.createIcons();
+
+                try {
+                    // 移除 Firebase 文件 ID 不支援的斜線字元
+                    const safeDocId = encodeURIComponent(name).replace(/\./g, '%2E');
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, safeDocId);
+
+                    await setDoc(docRef, {
+                        name: name,
+                        note: note,
+                        slots: { ...slotStates }, // 以 { [slotKey]: 1 | 2 } 格式儲存
+                        updatedAt: Date.now()
+                    });
+
+                    showToast(existingTeacher ? `已成功更新「${name}」的排課時間！` : `已成功送出「${name}」的排課時間！`, 'success');
+                } catch (error) {
+                    console.error('儲存失敗:', error);
+                    showToast('儲存失敗，請檢查網路連線後重試', 'error');
+                } finally {
+                    submitBtn.disabled = false;
+                    submitBtn.innerHTML = originalText;
+                    lucide.createIcons();
+                }
+            };
+
+            if (existingTeacher) {
+                openConfirmModal(
+                    '覆蓋更新確認',
+                    `系統中已有「${name}」的排課時間紀錄。確定要覆蓋更新為目前填寫的「可排課 ${availCount} 個、希望休息 ${restCount} 個」時段嗎？`,
+                    '覆蓋更新',
+                    'bg-indigo-600 hover:bg-indigo-700',
+                    performSave
+                );
+            } else {
+                await performSave();
+            }
+        };
+
+        // -------------------------------------------------------------------
+        // 4. 介面渲染：排課統整總覽頁籤
+        // -------------------------------------------------------------------
+        function updateOverviewUI() {
+            // 更新導覽列徽章數字
+            document.getElementById('nav-teacher-count').textContent = teachersData.length;
+            document.getElementById('list-count-badge').textContent = `共 ${teachersData.length} 位`;
+
+            // 建立時段對應 { avail: Teacher[], rest: Teacher[] } 的 Map
+            const slotMap = {};
+            ALL_SLOT_KEYS.forEach(k => slotMap[k] = { avail: [], rest: [] });
+
+            let totalAvailInstances = 0;
+            let totalRestInstances = 0;
+            teachersData.forEach(teacher => {
+                const map = normalizeTeacherSlots(teacher);
+                Object.entries(map).forEach(([k, state]) => {
+                    if (!slotMap[k]) return;
+                    if (state === 1) {
+                        slotMap[k].avail.push(teacher);
+                        totalAvailInstances++;
+                    } else if (state === 2) {
+                        slotMap[k].rest.push(teacher);
+                        totalRestInstances++;
+                    }
+                });
+            });
+
+            // 找出最大值與最佳排課時段（以「可排課」人數最多為準）
+            let maxAvailCount = 0;
+            let hotSlots = [];
+            ALL_SLOT_KEYS.forEach(k => {
+                const count = slotMap[k].avail.length;
+                if (count > maxAvailCount) {
+                    maxAvailCount = count;
+                    hotSlots = [k];
+                } else if (count === maxAvailCount && maxAvailCount > 0) {
+                    hotSlots.push(k);
+                }
+            });
+
+            // 更新頂部統計卡片
+            document.getElementById('stat-total-teachers').innerHTML = `${teachersData.length} <span class="text-sm font-normal text-slate-500">位</span>`;
+            document.getElementById('stat-total-avail').innerHTML = `${totalAvailInstances} <span class="text-sm font-normal text-slate-500">人次</span>`;
+            document.getElementById('stat-total-rest').innerHTML = `${totalRestInstances} <span class="text-sm font-normal text-slate-500">人次</span>`;
+
+            if (maxAvailCount === 0) {
+                document.getElementById('stat-hot-slot').textContent = '尚無可排課資料';
+            } else {
+                const firstHot = formatSlotKey(hotSlots[0]);
+                const extra = hotSlots.length > 1 ? ` 等 ${hotSlots.length} 個` : '';
+                document.getElementById('stat-hot-slot').textContent = `${firstHot} (${maxAvailCount}人)${extra}`;
+            }
+
+            // 更新教師篩選下拉選單
+            const filterSelect = document.getElementById('filter-teacher-select');
+            const currentVal = filterSelect.value;
+            filterSelect.innerHTML = `<option value="">高亮篩選特定教師...</option>`;
+            teachersData.forEach(t => {
+                const { avail, rest } = countTeacherStates(t);
+                const opt = document.createElement('option');
+                opt.value = t.name;
+                opt.textContent = `${t.name} (可排:${avail} / 休息:${rest})`;
+                filterSelect.appendChild(opt);
+            });
+            if (teachersData.some(t => t.name === currentVal)) {
+                filterSelect.value = currentVal;
+                filterTeacherName = currentVal;
+            } else {
+                filterTeacherName = '';
+                document.getElementById('clear-filter-btn').classList.add('hidden');
+            }
+
+            // 渲染熱度圖總表
+            renderOverviewGrid(slotMap, maxAvailCount);
+
+            // 渲染已提交教師清單
+            renderTeachersList();
+
+            lucide.createIcons();
+        }
+
+        function getHeatmapClass(count, maxCount) {
+            if (count === 0) return 'bg-slate-50 border-slate-200 text-slate-400';
+            const ratio = maxCount > 0 ? count / maxCount : 0;
+            if (ratio >= 0.85) return 'bg-emerald-700 border-emerald-800 text-white';
+            if (ratio >= 0.6) return 'bg-emerald-500 border-emerald-600 text-white';
+            if (ratio >= 0.35) return 'bg-emerald-300 border-emerald-400 text-emerald-950';
+            return 'bg-emerald-100 border-emerald-200 text-emerald-900';
+        }
+
+        function renderOverviewGrid(slotMap, maxCount) {
+            const tbody = document.getElementById('overview-grid-body');
+            tbody.innerHTML = '';
+
+            TIME_SLOTS.forEach(slot => {
+                const tr = document.createElement('tr');
+                let html = `
+                    <td class="text-xs sm:text-sm font-semibold text-slate-600 px-2 py-2 whitespace-nowrap align-middle">
+                        ${slot.label}
+                    </td>
+                `;
+
+                DAYS.forEach(day => {
+                    const key = `${day.id}_${slot.id}`;
+                    const cellData = slotMap[key] || { avail: [], rest: [] };
+                    const availCount = cellData.avail.length;
+                    const restCount = cellData.rest.length;
+                    const colorClass = getHeatmapClass(availCount, maxCount);
+
+                    const isFilteredAvail = filterTeacherName && cellData.avail.some(t => t.name === filterTeacherName);
+                    const isFilteredRest = filterTeacherName && cellData.rest.some(t => t.name === filterTeacherName);
+
+                    let highlightClass = '';
+                    let dimClass = '';
+                    if (filterTeacherName) {
+                        if (isFilteredAvail) {
+                            highlightClass = 'highlight-teacher ring-2 ring-indigo-600';
+                        } else if (isFilteredRest) {
+                            highlightClass = 'highlight-teacher-rest ring-2 ring-amber-500';
+                        } else {
+                            dimClass = 'opacity-35';
+                        }
+                    }
+
+                    const isDarkBg = (maxCount > 0 && (availCount / maxCount) >= 0.6);
+
+                    // 顯示可排課人數與希望休息人數徽章
+                    let countsHtml = `
+                        <div class="flex flex-wrap items-center gap-1 w-full">
+                            <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-bold ${isDarkBg ? 'bg-white/25 text-white' : 'bg-emerald-100/90 text-emerald-800 border border-emerald-200/70'}">
+                                可排: ${availCount}
+                            </span>
+                            ${restCount > 0 ? `
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shadow-sm">
+                                    休息: ${restCount}
+                                </span>
+                            ` : ''}
+                        </div>
+                    `;
+
+                    // 若有篩選特定教師，於格子內標示該教師於此時段的狀態
+                    let filterTagHtml = '';
+                    if (isFilteredAvail) {
+                        filterTagHtml = `<div class="mt-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-600 text-white text-center truncate">${escapeHtml(filterTeacherName)}：可排課</div>`;
+                    } else if (isFilteredRest) {
+                        filterTagHtml = `<div class="mt-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-white text-center truncate">${escapeHtml(filterTeacherName)}：希望休息</div>`;
+                    } else if (availCount > 0 || restCount > 0) {
+                        const previewNames = [
+                            ...cellData.avail.slice(0, 2).map(t => `<span class="px-1.5 py-0.5 text-[10px] rounded-md truncate max-w-[78px] ${isDarkBg ? 'bg-white/20 text-white' : 'bg-white/80 text-slate-800 border border-black/5'}">${escapeHtml(t.name)}</span>`),
+                            ...cellData.rest.slice(0, 2).map(t => `<span class="px-1.5 py-0.5 text-[10px] rounded-md truncate max-w-[78px] bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(t.name)}</span>`)
+                        ].slice(0, 3);
+                        const totalShown = previewNames.length;
+                        const remaining = (availCount + restCount) - totalShown;
+                        filterTagHtml = `<div class="flex flex-wrap gap-1 mt-1.5">${previewNames.join('')}${remaining > 0 ? `<span class="px-1.5 py-0.5 text-[10px] rounded-md font-bold ${isDarkBg ? 'bg-white/30 text-white' : 'bg-slate-200 text-slate-700'}">+${remaining}</span>` : ''}</div>`;
+                    }
+
+                    html += `
+                        <td class="align-top">
+                            <button type="button" onclick="openSlotDetailModal('${key}')"
+                                class="w-full min-h-[88px] p-2 rounded-xl border transition-all text-left flex flex-col justify-between hover:brightness-95 cursor-pointer ${colorClass} ${highlightClass} ${dimClass}">
+                                ${countsHtml}
+                                ${filterTagHtml || `<div class="text-[11px] opacity-50 text-center my-auto">-</div>`}
+                            </button>
+                        </td>
+                    `;
+                });
+
+                tr.innerHTML = html;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderTeachersList() {
+            const tbody = document.getElementById('teachers-list-body');
+            if (teachersData.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="px-6 py-10 text-center text-slate-400">
+                            <i data-lucide="inbox" class="w-8 h-8 mx-auto mb-2 opacity-50"></i>
+                            目前尚無教師提交排課時間
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = teachersData.map(t => {
+                const { avail, rest } = countTeacherStates(t);
+                const dateStr = t.updatedAt ? new Date(t.updatedAt).toLocaleString('zh-TW', {
+                    month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit'
+                }) : '-';
+                const safeName = escapeJsString(t.name);
+
+                return `
+                    <tr class="hover:bg-slate-50/80 transition-colors">
+                        <td class="px-6 py-3.5 font-semibold text-slate-900 whitespace-nowrap">${escapeHtml(t.name)}</td>
+                        <td class="px-6 py-3.5 whitespace-nowrap">
+                            <div class="flex items-center gap-1.5">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    可排 ${avail}
+                                </span>
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-300">
+                                    休息 ${rest}
+                                </span>
+                            </div>
+                        </td>
+                        <td class="px-6 py-3.5 text-slate-600 max-w-xs truncate" title="${escapeHtml(t.note || '')}">
+                            ${t.note ? escapeHtml(t.note) : '<span class="text-slate-300">無</span>'}
+                        </td>
+                        <td class="px-6 py-3.5 text-slate-500 text-xs whitespace-nowrap">${dateStr}</td>
+                        <td class="px-6 py-3.5 text-right whitespace-nowrap space-x-2">
+                            <button type="button" onclick="loadTeacherForEdit('${safeName}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition-colors">
+                                <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                                載入編輯
+                            </button>
+                            <button type="button" onclick="confirmDeleteTeacher('${safeName}')" class="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                刪除
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // -------------------------------------------------------------------
+        // 5. 互動功能：篩選、詳細名單 Modal、編輯、刪除、匯出 CSV
+        // -------------------------------------------------------------------
+        window.applyTeacherFilter = function() {
+            const val = document.getElementById('filter-teacher-select').value;
+            filterTeacherName = val;
+            document.getElementById('clear-filter-btn').classList.toggle('hidden', !val);
+            updateOverviewUI();
+        };
+
+        window.clearTeacherFilter = function() {
+            document.getElementById('filter-teacher-select').value = '';
+            filterTeacherName = '';
+            document.getElementById('clear-filter-btn').classList.add('hidden');
+            updateOverviewUI();
+        };
+
+        window.openSlotDetailModal = function(slotKey) {
+            const availTeachers = [];
+            const restTeachers = [];
+            teachersData.forEach(t => {
+                const map = normalizeTeacherSlots(t);
+                if (map[slotKey] === 1) availTeachers.push(t);
+                else if (map[slotKey] === 2) restTeachers.push(t);
+            });
+
+            document.getElementById('modal-slot-title').textContent = formatSlotKey(slotKey);
+            document.getElementById('modal-slot-subtitle').textContent = `可排課 ${availTeachers.length} 位 • 有時間但希望休息 ${restTeachers.length} 位`;
+
+            const content = document.getElementById('modal-slot-content');
+            if (availTeachers.length === 0 && restTeachers.length === 0) {
+                content.innerHTML = `
+                    <div class="text-center py-8 text-slate-400">
+                        <i data-lucide="calendar-x" class="w-10 h-10 mx-auto mb-2 opacity-50"></i>
+                        <p class="text-sm">此時段目前沒有可排課或希望休息的教師</p>
+                    </div>
+                `;
+            } else {
+                const renderTeacherCard = (t, isRest) => {
+                    const { avail, rest } = countTeacherStates(t);
+                    return `
+                        <div class="p-3.5 rounded-xl border flex items-start justify-between gap-3 ${isRest ? 'bg-amber-50/70 border-amber-200' : 'bg-emerald-50/60 border-emerald-200'}">
+                            <div class="space-y-1">
+                                <div class="font-bold text-slate-900 flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full ${isRest ? 'bg-amber-400' : 'bg-emerald-500'}"></span>
+                                    ${escapeHtml(t.name)}
+                                </div>
+                                <p class="text-xs text-slate-600 pl-4">
+                                    備註：${t.note ? escapeHtml(t.note) : '<span class="text-slate-400">無特別備註</span>'}
+                                </p>
+                            </div>
+                            <span class="text-[11px] font-semibold text-slate-600 bg-white px-2 py-1 rounded-lg border border-slate-200 shrink-0">
+                                可排 ${avail} / 休息 ${rest}
+                            </span>
+                        </div>
+                    `;
+                };
+
+                content.innerHTML = `
+                    <div class="space-y-2.5">
+                        <h4 class="text-xs font-bold text-emerald-700 uppercase tracking-wider flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>
+                            可排課老師名單 (${availTeachers.length})
+                        </h4>
+                        ${availTeachers.length > 0 ? availTeachers.map(t => renderTeacherCard(t, false)).join('') : '<p class="text-xs text-slate-400 pl-4 py-1">此時段無可排課老師</p>'}
+                    </div>
+                    <div class="space-y-2.5 pt-3 border-t border-slate-100">
+                        <h4 class="text-xs font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
+                            <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                            有時間但希望休息的老師名單 (${restTeachers.length})
+                        </h4>
+                        ${restTeachers.length > 0 ? restTeachers.map(t => renderTeacherCard(t, true)).join('') : '<p class="text-xs text-slate-400 pl-4 py-1">此時段無希望休息老師</p>'}
+                    </div>
+                `;
+            }
+
+            const modal = document.getElementById('slot-detail-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+            lucide.createIcons();
+        };
+
+        window.loadTeacherForEdit = function(name) {
+            const teacher = teachersData.find(t => t.name === name);
+            if (!teacher) return;
+
+            document.getElementById('teacher-name').value = teacher.name;
+            document.getElementById('teacher-note').value = teacher.note || '';
+            slotStates = normalizeTeacherSlots(teacher);
+            checkDuplicateNameHint();
+            renderInputGrid();
+            switchTab('input');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`已載入「${teacher.name}」的資料，修改後請點擊送出時間`, 'info');
+        };
+
+        window.confirmDeleteTeacher = function(name) {
+            const teacher = teachersData.find(t => t.name === name);
+            if (!teacher) return;
+
+            openConfirmModal(
+                '刪除資料確認',
+                `確定要永久刪除「${name}」的排課時間紀錄嗎？此操作無法復原。`,
+                '確定刪除',
+                'bg-rose-600 hover:bg-rose-700',
+                async () => {
+                    try {
+                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, teacher.id);
+                        await deleteDoc(docRef);
+                        showToast(`已刪除「${name}」的排課紀錄`, 'success');
+                    } catch (error) {
+                        console.error('刪除失敗:', error);
+                        showToast('刪除失敗，請稍後再試', 'error');
+                    }
+                }
+            );
+        };
+
+        window.exportToCSV = function() {
+            if (teachersData.length === 0) {
+                showToast('目前尚無資料可以匯出', 'warning');
+                return;
+            }
+
+            // 建立 UTF-8 BOM
+            let csvContent = '\uFEFF';
+            
+            // 工作表一：教師明細表
+            csvContent += '【教師可排課時間總表】\n';
+            const header = ['教師姓名', '可排課時段數', '希望休息時段數', '備註說明', '最後更新時間', ...ALL_SLOT_KEYS.map(formatSlotKey)];
+            csvContent += header.map(csvEscape).join(',') + '\n';
+
+            teachersData.forEach(t => {
+                const { avail, rest, map } = countTeacherStates(t);
+                const dateStr = t.updatedAt ? new Date(t.updatedAt).toLocaleString('zh-TW') : '';
+                const row = [
+                    t.name,
+                    avail,
+                    rest,
+                    t.note || '',
+                    dateStr,
+                    ...ALL_SLOT_KEYS.map(k => {
+                        if (map[k] === 1) return '可排課';
+                        if (map[k] === 2) return '希望休息';
+                        return '不方便';
+                    })
+                ];
+                csvContent += row.map(csvEscape).join(',') + '\n';
+            });
+
+            // 觸發下載
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const today = new Date().toISOString().slice(0, 10);
+            link.setAttribute('href', url);
+            link.setAttribute('download', `教師可排課時間統整_${today}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast('已成功匯出 Excel 相容的 CSV 檔案', 'success');
+        };
+
+        // -------------------------------------------------------------------
+        // 6. 工具函式 (頁籤、Modal、Toast、跳脫字元)
+        // -------------------------------------------------------------------
+        window.switchTab = function(tabName) {
+            const viewInput = document.getElementById('view-input');
+            const viewOverview = document.getElementById('view-overview');
+            const btnInput = document.getElementById('tab-btn-input');
+            const btnOverview = document.getElementById('tab-btn-overview');
+
+            if (tabName === 'input') {
+                viewInput.classList.remove('hidden');
+                viewOverview.classList.add('hidden');
+                btnInput.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm';
+                btnOverview.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900';
+            } else {
+                viewInput.classList.add('hidden');
+                viewOverview.classList.remove('hidden');
+                btnOverview.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm';
+                btnInput.className = 'flex-1 sm:flex-none flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900';
+                updateOverviewUI();
+            }
+            lucide.createIcons();
+        };
+
+        window.closeModal = function(id) {
+            const modal = document.getElementById(id);
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function openConfirmModal(title, message, okText, okBtnClass, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            const okBtn = document.getElementById('confirm-ok-btn');
+            const cancelBtn = document.getElementById('confirm-cancel-btn');
+            
+            okBtn.textContent = okText;
+            okBtn.className = `px-4 py-2 text-sm font-semibold text-white rounded-xl transition-colors ${okBtnClass}`;
+
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+
+            const cleanup = () => {
+                closeModal('confirm-modal');
+                okBtn.onclick = null;
+                cancelBtn.onclick = null;
+            };
+
+            okBtn.onclick = () => {
+                cleanup();
+                onConfirm();
+            };
+            cancelBtn.onclick = cleanup;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'bg-emerald-600 text-white border-emerald-700',
+                error: 'bg-rose-600 text-white border-rose-700',
+                warning: 'bg-amber-500 text-white border-amber-600',
+                info: 'bg-slate-800 text-white border-slate-900'
+            };
+            const icons = {
+                success: 'check-circle',
+                error: 'x-circle',
+                warning: 'alert-triangle',
+                info: 'info'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl shadow-lg border text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `<i data-lucide="${icons[type] || icons.info}" class="w-4 h-4 shrink-0"></i><span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+            lucide.createIcons();
+
+            // 動畫顯示
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            // 3.5 秒後移除
+            setTimeout(() => {
+                toast.classList.add('translate-y-2', 'opacity-0');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function formatSlotKey(key) {
+            const [dayId, slotId] = key.split('_');
+            const day = DAYS.find(d => d.id === dayId)?.label || dayId;
+            const slot = TIME_SLOTS.find(s => s.id === slotId)?.label || slotId;
+            return `${day} ${slot}`;
+        }
+
+        function escapeHtml(str) {
+            return String(str).replace(/[&<>"']/g, m => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[m]));
+        }
+
+        function escapeJsString(str) {
+            return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+        }
+
+        function csvEscape(val) {
+            const s = String(val ?? '');
+            if (/[",\n]/.test(s)) {
+                return `"${s.replace(/"/g, '""')}"`;
+            }
+            return s;
+        }
+
+        // 點擊 Modal 背景關閉
+        document.getElementById('slot-detail-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'slot-detail-modal') closeModal('slot-detail-modal');
+        });
+
+        // 啟動應用程式
+        renderInputGrid();
+        initFirebase();
+    </script>
+</body>
+</html>
