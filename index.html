@@ -339,14 +339,15 @@
                 <div class="p-4 sm:p-6 overflow-x-auto custom-scrollbar">
                     <table class="w-full min-w-[780px] border-separate border-spacing-2">
                         <thead>
-                        <tr class="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-500 uppercase tracking-wider">
-                            <th class="px-6 py-3.5">教師姓名</th>
-                            <th class="px-6 py-3.5">可排課 / 希望休息</th>
-                            <th class="px-6 py-3.5">備註說明</th>
-                            <th class="px-6 py-3.5">最後更新時間</th>
-                            <th class="px-6 py-3.5 text-right">操作</th>
-                        </tr>
-                    </thead>
+                            <tr>
+                                <th class="w-32 text-left text-xs font-bold text-slate-500 uppercase tracking-wider px-2 py-2">時段 / 星期</th>
+                                <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週一</th>
+                                <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週二</th>
+                                <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週三</th>
+                                <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週四</th>
+                                <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週五</th>
+                            </tr>
+                        </thead>
                         <tbody id="overview-grid-body">
                             <!-- 由 JS 動態產生 -->
                         </tbody>
