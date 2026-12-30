@@ -441,15 +441,13 @@
     <!-- Toast 通知訊息容器 -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-    <!-- Firebase SDK 與主要應用程式邏輯 -->
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
-
+    <!-- Google 試算表 API 與主要應用程式邏輯 -->
+    <script>
         // -------------------------------------------------------------------
         // 1. 常數與狀態設定
         // -------------------------------------------------------------------
+        const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzmXXMFImGJSeSIEsuklVHPQrDFEUKsNA3URth8UBZ2U_cUyc8WC070OeK4SIfbwc0wog/exec';
+
         const DAYS = [
             { id: 'Mon', label: '週一' },
             { id: 'Tue', label: '週二' },
@@ -474,13 +472,9 @@
         // 全域狀態
         // slotStates: { [slotKey]: 0 | 1 | 2 } (0: 不方便, 1: 可排課(綠), 2: 有時間但希望休息(黃))
         let slotStates = {};
-        let teachersData = [];         // 從 Firestore 同步回來的所有教師資料
+        let teachersData = [];         // 從 Google 試算表同步回來的所有教師資料
         let filterTeacherName = '';    // 目前在總表高亮篩選的教師姓名
-        let db = null;
-        let auth = null;
-        let currentUser = null;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'teacher-schedule-app';
-        const COLLECTION_NAME = 'teacher_schedules';
+        let isDataLoaded = false;
 
         // 向下相容解析函式：將舊版陣列格式或新版 Map 格式統一轉為 { [slotKey]: 1 | 2 }
         function normalizeTeacherSlots(teacher) {
@@ -513,58 +507,38 @@
         }
 
         // -------------------------------------------------------------------
-        // 2. 初始化 Firebase 與即時同步
+        // 2. 初始化 Google 試算表資料讀取
         // -------------------------------------------------------------------
-        async function initFirebase() {
+        async function fetchTeachersData() {
             const statusDot = document.getElementById('sync-status-dot');
             const statusText = document.getElementById('sync-status-text');
 
             try {
-                const firebaseConfig = JSON.parse(__firebase_config);
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
-
-                // 遵守 RULE 3: 先驗證身分
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
-                }
-                currentUser = auth.currentUser;
-
-                if (!currentUser) {
-                    throw new Error('無法取得使用者驗證資訊');
-                }
-
-                // 狀態更新為已連線
-                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
-                statusText.textContent = '雲端即時同步中';
-
-                // 遵守 RULE 1 & 2: 使用嚴格路徑與簡單查詢
-                const colRef = collection(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME);
-                onSnapshot(colRef, (snapshot) => {
-                    const list = [];
-                    snapshot.forEach((docSnap) => {
-                        list.push({ id: docSnap.id, ...docSnap.data() });
-                    });
-                    // 在前端記憶體依最後更新時間排序 (新到舊)
-                    list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
-                    teachersData = list;
-                    checkDuplicateNameHint();
-                    updateOverviewUI();
-                }, (error) => {
-                    console.error('Firestore 監聽錯誤:', error);
-                    statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
-                    statusText.textContent = '資料同步失敗';
-                    showToast('讀取雲端資料時發生錯誤', 'error');
+                // 加上時間戳記避免瀏覽器快取舊資料
+                const response = await fetch(`${GAS_API_URL}?t=${Date.now()}`, {
+                    method: 'GET',
+                    redirect: 'follow'
                 });
+                if (!response.ok) throw new Error('HTTP error ' + response.status);
+                
+                const data = await response.json();
+                if (!Array.isArray(data)) throw new Error('回傳資料格式錯誤');
 
+                // 依最後更新時間排序 (新到舊)
+                data.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                teachersData = data;
+                isDataLoaded = true;
+
+                statusDot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+                statusText.textContent = '已連線至 Google 試算表';
+
+                checkDuplicateNameHint();
+                updateOverviewUI();
             } catch (error) {
-                console.error('Firebase 初始化失敗:', error);
+                console.error('讀取 Google 試算表失敗:', error);
                 statusDot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
-                statusText.textContent = '連線失敗';
-                showToast('無法連線至雲端資料庫，請重新整理頁面', 'error');
+                statusText.textContent = '試算表連線失敗';
+                showToast('無法讀取 Google 試算表資料，請稍後再試', 'error');
             }
         }
 
@@ -708,15 +682,8 @@
                 hint.classList.add('hidden');
             }
         }
-        document.getElementById('teacher-name').addEventListener('input', checkDuplicateNameHint);
-
-        // 送出時間到 Firestore
+        // 送出時間到 Google 試算表
         window.handleSubmit = async function() {
-            if (!db || !currentUser) {
-                showToast('尚未連線至雲端資料庫，請稍後再試', 'error');
-                return;
-            }
-
             const name = document.getElementById('teacher-name').value.trim();
             const note = document.getElementById('teacher-note').value.trim();
 
@@ -726,7 +693,6 @@
                 return;
             }
 
-            // 以姓名安全編碼作為文件 ID，方便覆蓋更新
             const existingTeacher = teachersData.find(t => t.name === name);
             const availCount = Object.values(slotStates).filter(v => v === 1).length;
             const restCount = Object.values(slotStates).filter(v => v === 2).length;
@@ -739,18 +705,26 @@
                 lucide.createIcons();
 
                 try {
-                    // 移除 Firebase 文件 ID 不支援的斜線字元
                     const safeDocId = encodeURIComponent(name).replace(/\./g, '%2E');
-                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, safeDocId);
-
-                    await setDoc(docRef, {
+                    const payload = {
+                        id: safeDocId,
                         name: name,
                         note: note,
-                        slots: { ...slotStates }, // 以 { [slotKey]: 1 | 2 } 格式儲存
-                        updatedAt: Date.now()
+                        slots: { ...slotStates }
+                    };
+
+                    // 使用 text/plain 避開 Google Apps Script 的 CORS 預檢 (preflight) 限制
+                    const response = await fetch(GAS_API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(payload),
+                        redirect: 'follow'
                     });
 
+                    if (!response.ok) throw new Error('HTTP error ' + response.status);
+
                     showToast(existingTeacher ? `已成功更新「${name}」的排課時間！` : `已成功送出「${name}」的排課時間！`, 'success');
+                    await fetchTeachersData();
                 } catch (error) {
                     console.error('儲存失敗:', error);
                     showToast('儲存失敗，請檢查網路連線後重試', 'error');
@@ -1107,9 +1081,20 @@
                 'bg-rose-600 hover:bg-rose-700',
                 async () => {
                     try {
-                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', COLLECTION_NAME, teacher.id);
-                        await deleteDoc(docRef);
+                        const response = await fetch(GAS_API_URL, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify({
+                                action: 'delete',
+                                id: teacher.id,
+                                name: teacher.name
+                            }),
+                            redirect: 'follow'
+                        });
+
+                        if (!response.ok) throw new Error('HTTP error ' + response.status);
                         showToast(`已刪除「${name}」的排課紀錄`, 'success');
+                        await fetchTeachersData();
                     } catch (error) {
                         console.error('刪除失敗:', error);
                         showToast('刪除失敗，請稍後再試', 'error');
@@ -1288,7 +1273,7 @@
 
         // 啟動應用程式
         renderInputGrid();
-        initFirebase();
+        fetchTeachersData();
     </script>
 </body>
 </html>
