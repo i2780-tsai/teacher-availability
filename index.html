@@ -642,6 +642,34 @@
         </div>
     </div>
 
+    <!-- 移除已排課老師選項 Modal（僅刪當日 / 刪除整週） -->
+    <div id="remove-teacher-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+            <div class="p-5 space-y-2">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="user-minus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">移除已排課老師</h3>
+                        <p id="remove-teacher-modal-desc" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-2">
+                <button type="button" onclick="closeModal('remove-teacher-modal')" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors">
+                    取消
+                </button>
+                <button type="button" id="remove-day-only-btn" class="px-3 py-1.5 text-xs font-semibold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-300 rounded-lg transition-colors">
+                    僅刪除當日
+                </button>
+                <button type="button" id="remove-whole-week-btn" class="px-3 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition-colors">
+                    刪除整週
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Toast 通知訊息容器 -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
@@ -1695,33 +1723,44 @@
                             ondragleave="handleClassDragLeave(event)"
                             ondrop="handleClassDrop(event, '${cls.id}', '${shift}')"
                             title="按住可拖曳移動班級位置（類似 iPhone 排列）"
-                            class="class-card rounded-lg border border-slate-200 border-l-4 ${shiftAccent} bg-white px-2 py-1.5 shadow-sm flex items-center gap-2 transition-all cursor-grab active:cursor-grabbing ${isException ? 'bg-amber-50/20' : ''}">
-                            <!-- 左側固定寬度：班級名稱 + 進度 + 狀態/管理 -->
-                            <div class="w-[82px] shrink-0 flex flex-col justify-center min-w-0 pr-1.5 border-r border-slate-200">
-                                <div class="text-[11px] font-bold text-slate-900 truncate flex items-center gap-0.5" title="${escapeHtml(cls.name)}">
-                                    <i data-lucide="grip-vertical" class="w-2.5 h-2.5 text-slate-300 shrink-0"></i>
-                                    <span class="truncate">${escapeHtml(cls.name)}</span>
-                                </div>
-                                <div class="text-[9px] text-slate-500 truncate min-h-[13px]" title="${escapeHtml(cls.progress || '')}">${cls.progress ? escapeHtml(cls.progress) : '&nbsp;'}</div>
-                                <div class="flex items-center justify-between gap-1 mt-1">
-                                    ${statusBadgeHtml}
-                                    <div class="flex items-center gap-0.5 shrink-0">
-                                        <button type="button" onclick="openClassModal('${cls.id}')" title="編輯班級"
-                                            class="p-0.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
-                                            <i data-lucide="pencil" class="w-2.5 h-2.5"></i>
-                                        </button>
-                                        <button type="button" onclick="deleteClass('${cls.id}')" title="刪除班級"
-                                            class="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
-                                            <i data-lucide="trash-2" class="w-2.5 h-2.5"></i>
-                                        </button>
+                            class="class-card rounded-lg border border-slate-200 border-l-4 ${shiftAccent} bg-white px-2 py-1.5 shadow-sm flex flex-col gap-1 transition-all cursor-grab active:cursor-grabbing ${isException ? 'bg-amber-50/20' : ''}">
+                            <div class="flex items-center gap-2">
+                                <!-- 左側固定寬度：班級名稱 + 進度 + 狀態/管理 -->
+                                <div class="w-[82px] shrink-0 flex flex-col justify-center min-w-0 pr-1.5 border-r border-slate-200">
+                                    <div class="text-[11px] font-bold text-slate-900 truncate flex items-center gap-0.5" title="${escapeHtml(cls.name)}">
+                                        <i data-lucide="grip-vertical" class="w-2.5 h-2.5 text-slate-300 shrink-0"></i>
+                                        <span class="truncate">${escapeHtml(cls.name)}</span>
+                                    </div>
+                                    <div class="text-[9px] text-slate-500 truncate min-h-[13px]" title="${escapeHtml(cls.progress || '')}">${cls.progress ? escapeHtml(cls.progress) : '&nbsp;'}</div>
+                                    <div class="flex items-center justify-between gap-1 mt-1">
+                                        ${statusBadgeHtml}
+                                        <div class="flex items-center gap-0.5 shrink-0">
+                                            <button type="button" onclick="openClassModal('${cls.id}')" title="編輯班級"
+                                                class="p-0.5 rounded text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 transition-colors">
+                                                <i data-lucide="pencil" class="w-2.5 h-2.5"></i>
+                                            </button>
+                                            <button type="button" onclick="deleteClass('${cls.id}')" title="刪除班級"
+                                                class="p-0.5 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors">
+                                                <i data-lucide="trash-2" class="w-2.5 h-2.5"></i>
+                                            </button>
+                                        </div>
                                     </div>
                                 </div>
-                            </div>
 
-                            <!-- 右側上下分支：主題課 / 主課 -->
-                            <div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
-                                ${renderBranchSlot('主題課', 'theme', a.theme, themeGroups)}
-                                ${renderBranchSlot('主課', 'main', a.main, mainGroups)}
+                                <!-- 右側上下分支：主題課 / 主課 -->
+                                <div class="flex-1 min-w-0 flex flex-col justify-center gap-1">
+                                    ${renderBranchSlot('主題課', 'theme', a.theme, themeGroups)}
+                                    ${renderBranchSlot('主課', 'main', a.main, mainGroups)}
+                                </div>
+                            </div>
+                            <!-- 班級底部小備註欄（自動儲存） -->
+                            <div class="pt-1 border-t border-slate-100">
+                                <input type="text"
+                                    value="${escapeHtml(cls.note || '')}"
+                                    oninput="updateClassNote('${cls.id}', this.value)"
+                                    onmousedown="event.stopPropagation()"
+                                    placeholder="備註..."
+                                    class="w-full px-1.5 py-0.5 text-[10px] text-slate-600 bg-slate-50/70 hover:bg-slate-100/80 focus:bg-white border border-transparent focus:border-indigo-300 rounded outline-none transition-colors placeholder:text-slate-300">
                             </div>
                         </div>
                     `;
@@ -2008,53 +2047,73 @@
                     }
                     if (!assignments[d.id]) assignments[d.id] = {};
                     if (!assignments[d.id][targetClassId]) assignments[d.id][targetClassId] = { theme: '', main: '' };
-                    // 只在該天尚未安排其他老師、或是目前正在預設排整週時填入
-                    if (!assignments[d.id][targetClassId][targetRole]) {
-                        assignments[d.id][targetClassId][targetRole] = data.teacherName;
-                        appliedDays.push(d.label);
-                    }
+                    assignments[d.id][targetClassId][targetRole] = data.teacherName;
+                    appliedDays.push(d.label);
                 });
             }
 
             saveAssignmentsToStorage();
             renderAssignView();
 
-            if (!isFromSameSlot) {
-                if (skippedDays.length > 0 || conflictDays.length > 0) {
-                    const reasons = [];
-                    if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
-                    if (conflictDays.length > 0) reasons.push(`已排其他班級：${conflictDays.join('、')}`);
-                    showToast(`已預設整週排入「${data.teacherName}」（已略過 ${reasons.join('；')}）`, 'info');
-                } else if (appliedDays.length > 1) {
-                    showToast(`已預設整週（週一至週五）排入「${data.teacherName}」`, 'success');
-                }
+            if (!isFromSameSlot && (skippedDays.length > 0 || conflictDays.length > 0)) {
+                const reasons = [];
+                if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
+                if (conflictDays.length > 0) reasons.push(`衝堂：${conflictDays.join('、')}`);
+                showToast(`已排入「${data.teacherName}」至 ${appliedDays.join('、')}（已略過 ${reasons.join('；')}）`, 'info');
+            } else {
+                showToast(`已將「${data.teacherName}」排入「${targetClass.name}」的${roleLabel}`, 'success');
             }
         };
 
-        // 點擊「+搭班」按鈕：自動切換到下一天尚未拆班的星期，方便替換成搭班老師
-        window.openSplitPartnerDay = function(classId, role) {
-            const currentName = assignments[currentAssignDay]?.[classId]?.[role] || '';
-            const dayIdx = DAYS.findIndex(d => d.id === currentAssignDay);
-            // 優先找其他與目前這天同一位老師的星期（預設從週四或下一天開始）
-            let targetDay = DAYS.find((d, i) => i > dayIdx && (assignments[d.id]?.[classId]?.[role] || '') === currentName);
-            if (!targetDay) targetDay = DAYS.find(d => d.id !== currentAssignDay);
-            if (targetDay) {
-                currentAssignDay = targetDay.id;
-                renderAssignView();
-                showToast(`已切換至「${targetDay.label}」，直接拖曳另一位老師覆蓋即可搭班`, 'info');
-            }
-        };
-
-        // 移除已排課的老師（讓老師回到上方可排課教師池）
+        // 移除已排課的老師（彈出選擇：僅刪除當日 / 刪除整週）
         window.removeAssignedTeacher = function(classId, role) {
             const teacherName = assignments[currentAssignDay]?.[classId]?.[role];
             if (!teacherName) return;
 
-            assignments[currentAssignDay][classId][role] = '';
-            saveAssignmentsToStorage();
-            renderAssignView();
+            const cls = classesList.find(c => c.id === classId);
             const dayLabel = DAYS.find(d => d.id === currentAssignDay)?.label || '';
-            showToast(`已將「${teacherName}」從${dayLabel}移除`, 'info');
+            const roleLabel = role === 'theme' ? '主題課' : '主課';
+
+            const descEl = document.getElementById('remove-teacher-modal-desc');
+            descEl.textContent = `要從「${cls ? cls.name : ''}」的${roleLabel}移除「${teacherName}」嗎？請選擇刪除範圍：`;
+
+            const dayBtn = document.getElementById('remove-day-only-btn');
+            const weekBtn = document.getElementById('remove-whole-week-btn');
+            dayBtn.textContent = `僅刪除${dayLabel}`;
+
+            dayBtn.onclick = () => {
+                if (assignments[currentAssignDay]?.[classId]) {
+                    assignments[currentAssignDay][classId][role] = '';
+                }
+                saveAssignmentsToStorage();
+                closeModal('remove-teacher-modal');
+                renderAssignView();
+                showToast(`已將「${teacherName}」從${dayLabel}移除`, 'info');
+            };
+
+            weekBtn.onclick = () => {
+                let removedCount = 0;
+                DAYS.forEach(d => {
+                    if (assignments[d.id]?.[classId]?.[role] === teacherName) {
+                        assignments[d.id][classId][role] = '';
+                        removedCount++;
+                    }
+                });
+                saveAssignmentsToStorage();
+                closeModal('remove-teacher-modal');
+                renderAssignView();
+                showToast(`已將「${teacherName}」從整週（共 ${removedCount} 天）移除`, 'info');
+            };
+
+            openModal('remove-teacher-modal');
+        };
+
+        // 即時更新班級小備註並儲存於瀏覽器
+        window.updateClassNote = function(classId, noteText) {
+            const cls = classesList.find(c => c.id === classId);
+            if (!cls) return;
+            cls.note = noteText;
+            saveClassesToStorage();
         };
 
         window.applyTeacherToWholeWeek = function(classId, role) {
@@ -2274,7 +2333,7 @@
         }
 
         // 點擊 Modal 背景關閉
-        ['slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal'].forEach(id => {
+        ['slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal', 'remove-teacher-modal'].forEach(id => {
             document.getElementById(id).addEventListener('click', (e) => {
                 if (e.target.id === id) closeModal(id);
             });
