@@ -423,7 +423,10 @@
             <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-slate-300 items-start">
                     <!-- 左半邊：上午班 (09:00 - 12:00) -->
-                    <div class="min-w-0">
+                    <div class="min-w-0"
+                        ondragover="handleShiftContainerDragOver(event, 'morning')"
+                        ondragleave="handleShiftContainerDragLeave(event)"
+                        ondrop="handleShiftContainerDrop(event, 'morning')">
                         <div class="px-3 py-1.5 bg-sky-50/90 border-b border-sky-100 flex items-center justify-between">
                             <h3 class="text-xs font-bold text-sky-900 flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-sky-500"></span>
@@ -431,13 +434,16 @@
                             </h3>
                             <span class="text-[10px] font-medium text-sky-700">主題 09-10 · 主課 10-12</span>
                         </div>
-                        <div id="morning-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2">
+                        <div id="morning-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors">
                             <!-- 上午班雙欄卡片列表由 JS 動態產生 -->
                         </div>
                     </div>
 
                     <!-- 右半邊：下午班 (12:00 - 15:00) -->
-                    <div class="min-w-0 border-t border-slate-200 lg:border-t-0">
+                    <div class="min-w-0 border-t border-slate-200 lg:border-t-0"
+                        ondragover="handleShiftContainerDragOver(event, 'afternoon')"
+                        ondragleave="handleShiftContainerDragLeave(event)"
+                        ondrop="handleShiftContainerDrop(event, 'afternoon')">
                         <div class="px-3 py-1.5 bg-violet-50/90 border-b border-violet-100 flex items-center justify-between">
                             <h3 class="text-xs font-bold text-violet-900 flex items-center gap-1.5">
                                 <span class="w-2 h-2 rounded-full bg-violet-500"></span>
@@ -445,7 +451,7 @@
                             </h3>
                             <span class="text-[10px] font-medium text-violet-700">主題 12-13 · 主課 13-15</span>
                         </div>
-                        <div id="afternoon-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2">
+                        <div id="afternoon-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors">
                             <!-- 下午班雙欄卡片列表由 JS 動態產生 -->
                         </div>
                     </div>
@@ -679,6 +685,7 @@
         // assignments: { [dayId]: { [classId]: { theme: teacherName | '', main: teacherName | '' } } }
         let assignments = {};
         let currentDragData = null; // { teacherName, fromClassId?, fromRole? }
+        let currentClassDragId = null; // 正在拖曳排序的班級 ID（類 iPhone 桌面自由移動）
 
         try {
             const saved = localStorage.getItem(EXPECTED_LIST_STORAGE_KEY);
@@ -1681,10 +1688,20 @@
                     const shiftAccent = shift === 'morning' ? 'border-l-sky-400' : 'border-l-violet-400';
 
                     return `
-                        <div class="rounded-lg border border-slate-200 border-l-4 ${shiftAccent} bg-white px-2 py-1.5 shadow-sm flex items-center gap-2 ${isException ? 'bg-amber-50/20' : ''}">
+                        <div draggable="true"
+                            ondragstart="handleClassDragStart(event, '${cls.id}')"
+                            ondragend="handleClassDragEnd(event)"
+                            ondragover="handleClassDragOver(event, '${cls.id}', '${shift}')"
+                            ondragleave="handleClassDragLeave(event)"
+                            ondrop="handleClassDrop(event, '${cls.id}', '${shift}')"
+                            title="按住可拖曳移動班級位置（類似 iPhone 排列）"
+                            class="class-card rounded-lg border border-slate-200 border-l-4 ${shiftAccent} bg-white px-2 py-1.5 shadow-sm flex items-center gap-2 transition-all cursor-grab active:cursor-grabbing ${isException ? 'bg-amber-50/20' : ''}">
                             <!-- 左側固定寬度：班級名稱 + 進度 + 狀態/管理 -->
                             <div class="w-[82px] shrink-0 flex flex-col justify-center min-w-0 pr-1.5 border-r border-slate-200">
-                                <div class="text-[11px] font-bold text-slate-900 truncate" title="${escapeHtml(cls.name)}">${escapeHtml(cls.name)}</div>
+                                <div class="text-[11px] font-bold text-slate-900 truncate flex items-center gap-0.5" title="${escapeHtml(cls.name)}">
+                                    <i data-lucide="grip-vertical" class="w-2.5 h-2.5 text-slate-300 shrink-0"></i>
+                                    <span class="truncate">${escapeHtml(cls.name)}</span>
+                                </div>
                                 <div class="text-[9px] text-slate-500 truncate min-h-[13px]" title="${escapeHtml(cls.progress || '')}">${cls.progress ? escapeHtml(cls.progress) : '&nbsp;'}</div>
                                 <div class="flex items-center justify-between gap-1 mt-1">
                                     ${statusBadgeHtml}
@@ -1722,6 +1739,8 @@
 
         // 拖曳事件處理
         window.handleTeacherDragStart = function(e, teacherName, fromClassId, fromRole) {
+            e.stopPropagation(); // 避免觸發外層班級卡片的拖曳排序
+            currentClassDragId = null;
             currentDragData = { teacherName, fromClassId, fromRole };
             if (e.dataTransfer) {
                 e.dataTransfer.setData('text/plain', JSON.stringify(currentDragData));
@@ -1729,7 +1748,154 @@
             }
         };
 
+        // 班級卡片拖曳排序（類 iPhone 桌面自由移動）
+        window.handleClassDragStart = function(e, classId) {
+            if (currentDragData) return; // 如果正在拖曳老師，不啟動班級排序
+            currentClassDragId = classId;
+            if (e.dataTransfer) {
+                e.dataTransfer.setData('application/x-class-id', classId);
+                e.dataTransfer.effectAllowed = 'move';
+            }
+            setTimeout(() => {
+                e.target.classList.add('opacity-40', 'scale-95');
+            }, 0);
+        };
+
+        window.handleClassDragEnd = function(e) {
+            currentClassDragId = null;
+            document.querySelectorAll('.class-card').forEach(el => {
+                el.classList.remove('opacity-40', 'scale-95', 'ring-2', 'ring-indigo-400', 'ring-offset-1');
+            });
+            document.getElementById('morning-classes-container')?.classList.remove('bg-sky-50/60', 'ring-2', 'ring-inset', 'ring-sky-300');
+            document.getElementById('afternoon-classes-container')?.classList.remove('bg-violet-50/60', 'ring-2', 'ring-inset', 'ring-violet-300');
+        };
+
+        window.handleClassDragOver = function(e, targetClassId, targetShift) {
+            if (!currentClassDragId || currentClassDragId === targetClassId) return;
+            e.preventDefault();
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-400', 'ring-offset-1');
+        };
+
+        window.handleClassDragLeave = function(e) {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'ring-offset-1');
+        };
+
+        window.handleClassDrop = function(e, targetClassId, targetShift) {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'ring-offset-1');
+            if (!currentClassDragId || currentClassDragId === targetClassId) return;
+
+            const fromIdx = classesList.findIndex(c => c.id === currentClassDragId);
+            const toIdx = classesList.findIndex(c => c.id === targetClassId);
+            if (fromIdx < 0 || toIdx < 0) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const [movedClass] = classesList.splice(fromIdx, 1);
+            const changedShift = movedClass.shift !== targetShift;
+            if (changedShift) {
+                movedClass.shift = targetShift;
+                // 跨時段移動時，檢查並清除在新時段為「不方便」的已排課老師
+                Object.keys(assignments).forEach(dayId => {
+                    const a = assignments[dayId]?.[movedClass.id];
+                    if (!a) return;
+                    if (a.theme && getTeacherAvailabilityForSlot(a.theme, dayId, targetShift, 'theme') === 0) a.theme = '';
+                    if (a.main && getTeacherAvailabilityForSlot(a.main, dayId, targetShift, 'main') === 0) a.main = '';
+                });
+            }
+            const newToIdx = classesList.findIndex(c => c.id === targetClassId);
+            classesList.splice(newToIdx, 0, movedClass);
+
+            currentClassDragId = null;
+            saveClassesToStorage();
+            if (changedShift) saveAssignmentsToStorage();
+            renderAssignView();
+            const shiftText = targetShift === 'morning' ? '上午班' : '下午班';
+            showToast(changedShift ? `已將「${movedClass.name}」移至${shiftText}（不合時段的老師已自動清除）` : `已移動「${movedClass.name}」的位置`, 'info');
+        };
+
+        // 支援直接將班級拖曳到空的上午班/下午班容器區域
+        window.handleShiftContainerDragOver = function(e, targetShift) {
+            if (!currentClassDragId) return;
+            const draggedCls = classesList.find(c => c.id === currentClassDragId);
+            if (!draggedCls || draggedCls.shift === targetShift) return;
+            e.preventDefault();
+            const box = document.getElementById(targetShift === 'morning' ? 'morning-classes-container' : 'afternoon-classes-container');
+            if (box) {
+                box.classList.add(targetShift === 'morning' ? 'bg-sky-50/60' : 'bg-violet-50/60', 'ring-2', 'ring-inset', targetShift === 'morning' ? 'ring-sky-300' : 'ring-violet-300');
+            }
+        };
+
+        window.handleShiftContainerDragLeave = function(e) {
+            const morningBox = document.getElementById('morning-classes-container');
+            const afternoonBox = document.getElementById('afternoon-classes-container');
+            if (e.currentTarget && !e.currentTarget.contains(e.relatedTarget)) {
+                morningBox?.classList.remove('bg-sky-50/60', 'ring-2', 'ring-inset', 'ring-sky-300');
+                afternoonBox?.classList.remove('bg-violet-50/60', 'ring-2', 'ring-inset', 'ring-violet-300');
+            }
+        };
+
+        window.handleShiftContainerDrop = function(e, targetShift) {
+            if (!currentClassDragId) return;
+            const fromIdx = classesList.findIndex(c => c.id === currentClassDragId);
+            if (fromIdx < 0) return;
+            const movedClass = classesList[fromIdx];
+            if (movedClass.shift === targetShift) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            movedClass.shift = targetShift;
+            Object.keys(assignments).forEach(dayId => {
+                const a = assignments[dayId]?.[movedClass.id];
+                if (!a) return;
+                if (a.theme && getTeacherAvailabilityForSlot(a.theme, dayId, targetShift, 'theme') === 0) a.theme = '';
+                if (a.main && getTeacherAvailabilityForSlot(a.main, dayId, targetShift, 'main') === 0) a.main = '';
+            });
+
+            currentClassDragId = null;
+            saveClassesToStorage();
+            saveAssignmentsToStorage();
+            renderAssignView();
+            showToast(`已將「${movedClass.name}」移至${targetShift === 'morning' ? '上午班' : '下午班'}（不合時段的老師已自動清除）`, 'info');
+        };
+
+        window.handleClassDragOver = function(e, targetClassId, targetShift) {
+            if (!currentClassDragId || currentClassDragId === targetClassId) return;
+            const draggedCls = classesList.find(c => c.id === currentClassDragId);
+            if (!draggedCls || draggedCls.shift !== targetShift) return;
+            e.preventDefault();
+            e.currentTarget.classList.add('ring-2', 'ring-indigo-400', 'ring-offset-1');
+        };
+
+        window.handleClassDragLeave = function(e) {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'ring-offset-1');
+        };
+
+        window.handleClassDrop = function(e, targetClassId, targetShift) {
+            e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'ring-offset-1');
+            if (!currentClassDragId || currentClassDragId === targetClassId) return;
+
+            const fromIdx = classesList.findIndex(c => c.id === currentClassDragId);
+            const toIdx = classesList.findIndex(c => c.id === targetClassId);
+            if (fromIdx < 0 || toIdx < 0) return;
+            if (classesList[fromIdx].shift !== targetShift) return;
+
+            e.preventDefault();
+            e.stopPropagation();
+
+            const [movedClass] = classesList.splice(fromIdx, 1);
+            const newToIdx = classesList.findIndex(c => c.id === targetClassId);
+            classesList.splice(newToIdx, 0, movedClass);
+
+            currentClassDragId = null;
+            saveClassesToStorage();
+            renderAssignView();
+            showToast(`已移動「${movedClass.name}」的位置`, 'info');
+        };
+
         window.handleSlotDragOver = function(e) {
+            if (currentClassDragId) return; // 拖曳班級時不觸發教師格子的高亮
             e.preventDefault();
             e.currentTarget.classList.add('border-indigo-500', 'bg-indigo-50');
             e.currentTarget.classList.remove('border-slate-300', 'bg-slate-50/70');
@@ -1757,6 +1923,19 @@
             return 0;
         }
 
+        // 檢查某位老師在指定星期、時段(morning/afternoon)與角色(theme/main)是否已排入其他班級
+        function findTeacherConflictClass(teacherName, dayId, shift, role, excludeClassId = '') {
+            const dayAssign = assignments[dayId] || {};
+            for (const cls of classesList) {
+                if (cls.id === excludeClassId) continue;
+                if (cls.shift !== shift) continue;
+                if (dayAssign[cls.id] && dayAssign[cls.id][role] === teacherName) {
+                    return cls;
+                }
+            }
+            return null;
+        }
+
         window.handleSlotDrop = function(e, targetClassId, targetRole) {
             e.preventDefault();
             e.currentTarget.classList.remove('border-indigo-500', 'bg-indigo-50');
@@ -1771,13 +1950,23 @@
             const targetClass = classesList.find(c => c.id === targetClassId);
             if (!targetClass) return;
 
-            // 防呆檢查：不允許將老師拖曳到「不方便」的時段
+            const dayLabel = DAYS.find(d => d.id === currentAssignDay)?.label || '';
+            const shiftLabel = targetClass.shift === 'morning' ? '上午' : '下午';
+            const roleLabel = targetRole === 'theme' ? '主題課' : '主課';
+
+            // 防呆檢查 1：不允許將老師拖曳到「不方便」的時段
             const availStatus = getTeacherAvailabilityForSlot(data.teacherName, currentAssignDay, targetClass.shift, targetRole);
             if (availStatus === 0) {
-                const dayLabel = DAYS.find(d => d.id === currentAssignDay)?.label || '';
-                const shiftLabel = targetClass.shift === 'morning' ? '上午' : '下午';
-                const roleLabel = targetRole === 'theme' ? '主題課' : '主課';
                 showToast(`無法排入！「${data.teacherName}」在${dayLabel}${shiftLabel}${roleLabel}時段為「不方便」`, 'error');
+                currentDragData = null;
+                return;
+            }
+
+            // 防呆檢查 2：不允許同一位老師在同時段排入兩個不同的班級（排除原班級移動的情況）
+            const excludeId = (data.fromClassId && data.fromRole === targetRole) ? data.fromClassId : '';
+            const conflictCls = findTeacherConflictClass(data.teacherName, currentAssignDay, targetClass.shift, targetRole, excludeId || targetClassId);
+            if (conflictCls) {
+                showToast(`衝堂無法排入！「${data.teacherName}」在${dayLabel}${shiftLabel}${roleLabel}已排入「${conflictCls.name}」`, 'error');
                 currentDragData = null;
                 return;
             }
@@ -1795,10 +1984,11 @@
             assignments[currentAssignDay][targetClassId][targetRole] = data.teacherName;
             currentDragData = null;
 
-            // 預設整週固定：如果原本是空白（不是從同欄位微調/例外覆蓋），自動將該老師套用到週一至週五所有有空的日子
+            // 預設整週固定：如果原本是空白（不是從同欄位微調/例外覆蓋），自動將該老師套用到週一至週五所有有空且無衝堂的日子
             const isFromSameSlot = data.fromClassId === targetClassId && data.fromRole === targetRole;
             const appliedDays = [];
             const skippedDays = [];
+            const conflictDays = [];
 
             if (!isFromSameSlot) {
                 DAYS.forEach(d => {
@@ -1809,6 +1999,11 @@
                     const dAvail = getTeacherAvailabilityForSlot(data.teacherName, d.id, targetClass.shift, targetRole);
                     if (dAvail === 0) {
                         skippedDays.push(d.label);
+                        return;
+                    }
+                    const dConflict = findTeacherConflictClass(data.teacherName, d.id, targetClass.shift, targetRole, targetClassId);
+                    if (dConflict) {
+                        conflictDays.push(d.label);
                         return;
                     }
                     if (!assignments[d.id]) assignments[d.id] = {};
@@ -1825,8 +2020,11 @@
             renderAssignView();
 
             if (!isFromSameSlot) {
-                if (skippedDays.length > 0) {
-                    showToast(`已預設整週排入「${data.teacherName}」（略過不方便的 ${skippedDays.join('、')}）`, 'info');
+                if (skippedDays.length > 0 || conflictDays.length > 0) {
+                    const reasons = [];
+                    if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
+                    if (conflictDays.length > 0) reasons.push(`已排其他班級：${conflictDays.join('、')}`);
+                    showToast(`已預設整週排入「${data.teacherName}」（已略過 ${reasons.join('；')}）`, 'info');
                 } else if (appliedDays.length > 1) {
                     showToast(`已預設整週（週一至週五）排入「${data.teacherName}」`, 'success');
                 }
@@ -1847,6 +2045,18 @@
             }
         };
 
+        // 移除已排課的老師（讓老師回到上方可排課教師池）
+        window.removeAssignedTeacher = function(classId, role) {
+            const teacherName = assignments[currentAssignDay]?.[classId]?.[role];
+            if (!teacherName) return;
+
+            assignments[currentAssignDay][classId][role] = '';
+            saveAssignmentsToStorage();
+            renderAssignView();
+            const dayLabel = DAYS.find(d => d.id === currentAssignDay)?.label || '';
+            showToast(`已將「${teacherName}」從${dayLabel}移除`, 'info');
+        };
+
         window.applyTeacherToWholeWeek = function(classId, role) {
             const teacherName = assignments[currentAssignDay]?.[classId]?.[role];
             const cls = classesList.find(c => c.id === classId);
@@ -1854,10 +2064,16 @@
 
             const appliedDays = [];
             const skippedDays = [];
+            const conflictDays = [];
             DAYS.forEach(d => {
                 const availStatus = getTeacherAvailabilityForSlot(teacherName, d.id, cls.shift, role);
                 if (availStatus === 0) {
                     skippedDays.push(d.label);
+                    return;
+                }
+                const conflictCls = findTeacherConflictClass(teacherName, d.id, cls.shift, role, classId);
+                if (conflictCls) {
+                    conflictDays.push(d.label);
                     return;
                 }
                 if (!assignments[d.id]) assignments[d.id] = {};
@@ -1867,8 +2083,11 @@
             });
             saveAssignmentsToStorage();
             renderAssignView();
-            if (skippedDays.length > 0) {
-                showToast(`已套用「${teacherName}」至 ${appliedDays.join('、')}（已略過不方便的 ${skippedDays.join('、')}）`, 'info');
+            if (skippedDays.length > 0 || conflictDays.length > 0) {
+                const reasons = [];
+                if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
+                if (conflictDays.length > 0) reasons.push(`衝堂：${conflictDays.join('、')}`);
+                showToast(`已套用「${teacherName}」至 ${appliedDays.join('、')}（已略過 ${reasons.join('；')}）`, 'info');
             } else {
                 showToast(`已將「${teacherName}」套用至週一到週五`, 'success');
             }
