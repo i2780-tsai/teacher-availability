@@ -239,15 +239,15 @@
                     <p class="text-2xl sm:text-3xl font-bold text-slate-900 mt-2"><span id="stat-total-teachers">0</span> <span class="text-sm font-medium text-slate-500">位</span></p>
                 </div>
 
-                <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                <button type="button" onclick="switchTab('experience')" class="text-left bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm hover:border-violet-300 hover:shadow-md transition-all group cursor-pointer">
                     <div class="flex items-center justify-between">
-                        <p class="text-xs font-semibold text-slate-500">最熱門可排時段</p>
-                        <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                            <i data-lucide="flame" class="w-4 h-4"></i>
+                        <p class="text-xs font-semibold text-slate-500 group-hover:text-violet-700 transition-colors">教學程度調查已填寫人數</p>
+                        <div class="w-8 h-8 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center group-hover:bg-violet-100 transition-colors">
+                            <i data-lucide="book-open-check" class="w-4 h-4"></i>
                         </div>
                     </div>
-                    <p id="stat-best-slot" class="text-base sm:text-lg font-bold text-emerald-700 mt-2 leading-snug">尚無資料</p>
-                </div>
+                    <p class="text-2xl sm:text-3xl font-bold text-violet-700 mt-2"><span id="stat-total-exp-teachers">0</span> <span class="text-sm font-medium text-slate-500">位</span></p>
+                </button>
             </div>
 
             <!-- 熱度圖總表卡片 -->
@@ -1384,6 +1384,8 @@
             const totalTeachers = teachersData.length;
             document.getElementById('tab-count-badge').textContent = totalTeachers;
             document.getElementById('stat-total-teachers').textContent = totalTeachers;
+            const expCountEl = document.getElementById('stat-total-exp-teachers');
+            if (expCountEl) expCountEl.textContent = experienceRecords.length;
             document.getElementById('list-count-badge').textContent = `共 ${totalTeachers} 位`;
 
             const slotMap = {};
@@ -1411,13 +1413,15 @@
             });
 
             const bestSlotEl = document.getElementById('stat-best-slot');
-            if (maxAvailCount === 0) {
-                bestSlotEl.textContent = '尚無資料';
-            } else {
-                const firstLabel = formatSlotKey(bestSlotKeys[0]);
-                bestSlotEl.textContent = bestSlotKeys.length > 1
-                    ? `${firstLabel} 等 ${bestSlotKeys.length} 時段 (${maxAvailCount}人)`
-                    : `${firstLabel} (${maxAvailCount}人)`;
+            if (bestSlotEl) {
+                if (maxAvailCount === 0) {
+                    bestSlotEl.textContent = '尚無資料';
+                } else {
+                    const firstLabel = formatSlotKey(bestSlotKeys[0]);
+                    bestSlotEl.textContent = bestSlotKeys.length > 1
+                        ? `${firstLabel} 等 ${bestSlotKeys.length} 時段 (${maxAvailCount}人)`
+                        : `${firstLabel} (${maxAvailCount}人)`;
+                }
             }
 
             selectedFilterTeachers = selectedFilterTeachers.filter(name => teachersData.some(t => t.name === name));
@@ -3060,6 +3064,8 @@
             const tbody = document.getElementById('exp-list-tbody');
             const count = document.getElementById('exp-list-count');
             if (count) count.textContent = `共 ${experienceRecords.length} 位`;
+            const statExpEl = document.getElementById('stat-total-exp-teachers');
+            if (statExpEl) statExpEl.textContent = experienceRecords.length;
             if (!tbody) return;
             if (experienceRecords.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="5" class="px-6 py-8 text-center text-xs text-slate-400">尚無填寫紀錄</td></tr>';
