@@ -854,6 +854,34 @@
         </div>
     </div>
 
+    <!-- 排課範圍選擇 Modal（僅排入剩餘空堂 / 覆蓋整週） -->
+    <div id="assign-scope-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div class="p-5 space-y-2.5">
+                <div class="flex items-start gap-3">
+                    <div class="w-9 h-9 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">選擇排課套用範圍</h3>
+                        <p id="assign-scope-modal-desc" class="text-xs text-slate-600 mt-1 leading-relaxed"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-col sm:flex-row justify-end gap-2">
+                <button type="button" onclick="closeModal('assign-scope-modal')" class="px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors">
+                    取消
+                </button>
+                <button type="button" id="assign-scope-empty-btn" class="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg transition-colors">
+                    僅排入剩餘空堂
+                </button>
+                <button type="button" id="assign-scope-overwrite-btn" class="px-3 py-1.5 text-xs font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition-colors">
+                    覆蓋整週
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 唯讀檢視教師教學程度 Modal -->
     <div id="exp-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
         <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
@@ -2016,6 +2044,7 @@
                     const renderBranchSlot = (label, role, assignedName, weeklyGroups) => {
                         const safeAssigned = escapeJsString(assignedName || '');
                         const safeRole = escapeJsString(role);
+                        const hasAnyWeekly = weeklyGroups.some(g => g.name);
 
                         const weekBarHtml = weeklyGroups
                             .filter(g => g.name)
@@ -2065,6 +2094,13 @@
                                                 title="與其他老師搭班（切換至其他星期改排不同老師）"
                                                 class="px-1 py-0.5 rounded text-[9px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 transition-colors leading-none">
                                                 +搭班
+                                            </button>
+                                        ` : ''}
+                                        ${hasAnyWeekly ? `
+                                            <button type="button" onclick="clearClassRoleWholeWeek('${cls.id}', '${safeRole}')"
+                                                title="一次清空此班「${label}」整週（週一至週五）的排課"
+                                                class="px-1 py-0.5 rounded text-[9px] font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-colors leading-none">
+                                                清整週
                                             </button>
                                         ` : ''}
                                     </div>
@@ -2328,62 +2364,116 @@
             if (!assignments[currentAssignDay]) assignments[currentAssignDay] = {};
             if (!assignments[currentAssignDay][targetClassId]) assignments[currentAssignDay][targetClassId] = { theme: '', main: '' };
 
-            if (data.fromClassId && data.fromRole && !(data.fromClassId === targetClassId && data.fromRole === targetRole)) {
-                if (assignments[currentAssignDay][data.fromClassId]) {
-                    assignments[currentAssignDay][data.fromClassId][data.fromRole] = '';
-                }
-            }
-
-            assignments[currentAssignDay][targetClassId][targetRole] = data.teacherName;
-            currentDragData = null;
-
             const isSingleDaySplit = pendingSplitSlot &&
                 pendingSplitSlot.dayId === currentAssignDay &&
                 pendingSplitSlot.classId === targetClassId &&
                 pendingSplitSlot.role === targetRole;
             if (isSingleDaySplit) pendingSplitSlot = null;
 
+            const isFromAnotherSlot = Boolean(data.fromClassId && data.fromRole && !(data.fromClassId === targetClassId && data.fromRole === targetRole));
             const isFromSameSlot = data.fromClassId === targetClassId && data.fromRole === targetRole;
-            const appliedDays = [];
-            const skippedDays = [];
-            const conflictDays = [];
 
-            if (!isFromSameSlot && !isSingleDaySplit) {
-                DAYS.forEach(d => {
-                    if (d.id === currentAssignDay) {
+            const executeDrop = (mode) => {
+                // mode: 'single' | 'overwrite' | 'fill-empty'
+                if (isFromAnotherSlot) {
+                    if (mode === 'single') {
+                        if (assignments[currentAssignDay][data.fromClassId]) {
+                            assignments[currentAssignDay][data.fromClassId][data.fromRole] = '';
+                        }
+                    } else {
+                        DAYS.forEach(d => {
+                            if (assignments[d.id]?.[data.fromClassId]?.[data.fromRole] === data.teacherName) {
+                                assignments[d.id][data.fromClassId][data.fromRole] = '';
+                            }
+                        });
+                    }
+                }
+
+                if (!assignments[currentAssignDay]) assignments[currentAssignDay] = {};
+                if (!assignments[currentAssignDay][targetClassId]) assignments[currentAssignDay][targetClassId] = { theme: '', main: '' };
+                assignments[currentAssignDay][targetClassId][targetRole] = data.teacherName;
+
+                const appliedDays = [dayLabel];
+                const skippedDays = [];
+                const conflictDays = [];
+                const keptDays = [];
+
+                if (!isFromSameSlot && mode !== 'single') {
+                    DAYS.forEach(d => {
+                        if (d.id === currentAssignDay) return;
+
+                        const existingName = assignments[d.id]?.[targetClassId]?.[targetRole] || '';
+                        if (mode === 'fill-empty' && existingName && existingName !== data.teacherName) {
+                            keptDays.push(d.label);
+                            return;
+                        }
+
+                        const dAvail = getTeacherAvailabilityForSlot(data.teacherName, d.id, targetClass.shift, targetRole);
+                        if (dAvail === 0) {
+                            skippedDays.push(d.label);
+                            return;
+                        }
+                        const dConflict = findTeacherConflictClass(data.teacherName, d.id, targetClass.shift, targetRole, targetClassId);
+                        if (dConflict) {
+                            conflictDays.push(d.label);
+                            return;
+                        }
+                        if (!assignments[d.id]) assignments[d.id] = {};
+                        if (!assignments[d.id][targetClassId]) assignments[d.id][targetClassId] = { theme: '', main: '' };
+                        assignments[d.id][targetClassId][targetRole] = data.teacherName;
                         appliedDays.push(d.label);
-                        return;
-                    }
-                    const dAvail = getTeacherAvailabilityForSlot(data.teacherName, d.id, targetClass.shift, targetRole);
-                    if (dAvail === 0) {
-                        skippedDays.push(d.label);
-                        return;
-                    }
-                    const dConflict = findTeacherConflictClass(data.teacherName, d.id, targetClass.shift, targetRole, targetClassId);
-                    if (dConflict) {
-                        conflictDays.push(d.label);
-                        return;
-                    }
-                    if (!assignments[d.id]) assignments[d.id] = {};
-                    if (!assignments[d.id][targetClassId]) assignments[d.id][targetClassId] = { theme: '', main: '' };
-                    assignments[d.id][targetClassId][targetRole] = data.teacherName;
-                    appliedDays.push(d.label);
-                });
-            }
+                    });
+                }
 
-            saveAssignmentsToStorage();
-            renderAssignView();
+                saveAssignmentsToStorage();
+                renderAssignView();
+
+                if (mode === 'single') {
+                    showToast(`已將「${data.teacherName}」單獨排入${dayLabel}「${targetClass.name}」的${roleLabel}`, 'success');
+                } else if (!isFromSameSlot && (skippedDays.length > 0 || conflictDays.length > 0 || keptDays.length > 0)) {
+                    const reasons = [];
+                    if (keptDays.length > 0) reasons.push(`保留原老師：${keptDays.join('、')}`);
+                    if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
+                    if (conflictDays.length > 0) reasons.push(`衝堂：${conflictDays.join('、')}`);
+                    showToast(`已排入「${data.teacherName}」至 ${appliedDays.join('、')}（已略過 ${reasons.join('；')}）`, 'info');
+                } else {
+                    showToast(`已將「${data.teacherName}」排入「${targetClass.name}」的${roleLabel}`, 'success');
+                }
+            };
+
+            currentDragData = null;
 
             if (isSingleDaySplit) {
-                showToast(`已將「${data.teacherName}」單獨排入${dayLabel}「${targetClass.name}」的${roleLabel}`, 'success');
-            } else if (!isFromSameSlot && (skippedDays.length > 0 || conflictDays.length > 0)) {
-                const reasons = [];
-                if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
-                if (conflictDays.length > 0) reasons.push(`衝堂：${conflictDays.join('、')}`);
-                showToast(`已排入「${data.teacherName}」至 ${appliedDays.join('、')}（已略過 ${reasons.join('；')}）`, 'info');
-            } else {
-                showToast(`已將「${data.teacherName}」排入「${targetClass.name}」的${roleLabel}`, 'success');
+                executeDrop('single');
+                return;
             }
+
+            // 檢查其他星期是否已經排了不同老師，若有則跳出選擇視窗
+            const occupiedOtherDays = DAYS.filter(d => {
+                if (d.id === currentAssignDay) return false;
+                const existing = assignments[d.id]?.[targetClassId]?.[targetRole] || '';
+                return existing && existing !== data.teacherName;
+            });
+
+            if (!isFromSameSlot && occupiedOtherDays.length > 0) {
+                const descEl = document.getElementById('assign-scope-modal-desc');
+                const occupiedLabels = occupiedOtherDays.map(d => `${d.label}(${assignments[d.id][targetClassId][targetRole]})`).join('、');
+                descEl.textContent = `「${targetClass.name}」的${roleLabel}目前在 ${occupiedLabels} 已有其他老師。請問「${data.teacherName}」要僅排入剩下的空堂，還是覆蓋整週？`;
+
+                document.getElementById('assign-scope-empty-btn').onclick = () => {
+                    closeModal('assign-scope-modal');
+                    executeDrop('fill-empty');
+                };
+                document.getElementById('assign-scope-overwrite-btn').onclick = () => {
+                    closeModal('assign-scope-modal');
+                    executeDrop('overwrite');
+                };
+                openModal('assign-scope-modal');
+                lucide.createIcons();
+                return;
+            }
+
+            executeDrop('overwrite');
         };
 
         window.removeAssignedTeacher = function(classId, role) {
@@ -2426,6 +2516,26 @@
             };
 
             openModal('remove-teacher-modal');
+        };
+
+        window.clearClassRoleWholeWeek = async function(classId, role) {
+            const cls = classesList.find(c => c.id === classId);
+            const roleLabel = role === 'theme' ? '主題課' : '主課';
+            const ok = await showConfirmModal(
+                `清空${roleLabel}整週排課`,
+                `確定要一次清空「${cls ? cls.name : ''}」的${roleLabel}在週一至週五的所有老師安排嗎？`,
+                '確定清空'
+            );
+            if (!ok) return;
+
+            DAYS.forEach(d => {
+                if (assignments[d.id]?.[classId]) {
+                    assignments[d.id][classId][role] = '';
+                }
+            });
+            saveAssignmentsToStorage();
+            renderAssignView();
+            showToast(`已清空「${cls ? cls.name : ''}」${roleLabel}整週的排課安排`, 'info');
         };
 
         window.updateClassNote = function(classId, noteText) {
@@ -3131,7 +3241,7 @@
             return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
-        ['assign-password-modal', 'slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal', 'remove-teacher-modal', 'exp-detail-modal'].forEach(id => {
+        ['assign-password-modal', 'slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal', 'remove-teacher-modal', 'assign-scope-modal', 'exp-detail-modal'].forEach(id => {
             document.getElementById(id)?.addEventListener('click', (e) => {
                 if (e.target.id === id) closeModal(id);
             });
