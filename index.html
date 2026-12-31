@@ -185,12 +185,9 @@
                         <thead>
                             <tr>
                                 <th class="sticky left-0 z-20 bg-white w-36 text-left text-xs font-bold text-slate-500 uppercase tracking-wider px-2 py-2">時段 / 星期</th>
-                                <!-- 星期標題由 JS 動態產生，包含整欄切換按鈕 -->
                             </tr>
                         </thead>
-                        <tbody id="input-grid-body">
-                            <!-- 時段格子由 JS 動態產生 -->
-                        </tbody>
+                        <tbody id="input-grid-body"></tbody>
                     </table>
                 </div>
 
@@ -298,9 +295,7 @@
                                 <th class="text-center bg-slate-100 rounded-xl px-2 py-2.5 text-sm font-bold text-slate-700 min-w-[120px]">週五</th>
                             </tr>
                         </thead>
-                        <tbody id="overview-grid-body">
-                            <!-- 熱度圖格子由 JS 動態產生 -->
-                        </tbody>
+                        <tbody id="overview-grid-body"></tbody>
                     </table>
                 </div>
             </div>
@@ -349,9 +344,7 @@
                                 <th class="px-6 py-3.5 text-right">管理操作</th>
                             </tr>
                         </thead>
-                        <tbody id="teachers-list-body" class="divide-y divide-slate-100 text-sm">
-                            <!-- 清單由 JS 動態產生 -->
-                        </tbody>
+                        <tbody id="teachers-list-body" class="divide-y divide-slate-100 text-sm"></tbody>
                     </table>
                 </div>
             </div>
@@ -359,20 +352,16 @@
 
         <!-- ==================== 頁籤 3：排課拖曳分配 ==================== -->
         <section id="view-assign" class="hidden space-y-2">
-            <!-- 精簡頂部工具列：標題 + 星期切換 + 操作按鈕 -->
+            <!-- 精簡頂部工具列 -->
             <div class="bg-white rounded-xl border border-slate-200 px-3 py-2 shadow-sm flex flex-wrap items-center justify-between gap-2">
                 <div class="flex flex-wrap items-center gap-2">
                     <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5 whitespace-nowrap">
                         <i data-lucide="kanban" class="w-4 h-4 text-indigo-600"></i>
                         排課拖曳分配
                     </h2>
-                    <!-- 星期切換頁籤 -->
-                    <div class="flex bg-slate-100 p-0.5 rounded-lg" id="assign-day-tabs">
-                        <!-- 週一至週五按鈕由 JS 動態產生 -->
-                    </div>
+                    <div class="flex bg-slate-100 p-0.5 rounded-lg" id="assign-day-tabs"></div>
                 </div>
 
-                <!-- 搜尋與狀態篩選 -->
                 <div class="flex flex-wrap items-center gap-1.5">
                     <div class="relative w-44">
                         <i data-lucide="search" class="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2"></i>
@@ -416,15 +405,12 @@
                         隱藏此時段已排課老師
                     </label>
                 </div>
-                <div id="assign-teacher-pool" class="p-2 grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto custom-scrollbar">
-                    <!-- 2x2 四個時段區域由 JS 動態產生 -->
-                </div>
+                <div id="assign-teacher-pool" class="p-2 grid grid-cols-1 md:grid-cols-2 gap-2 max-h-[160px] overflow-y-auto custom-scrollbar"></div>
             </div>
 
             <!-- 下方雙欄並排：左半邊上午班 / 右半邊下午班 -->
             <div class="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
                 <div class="grid grid-cols-1 lg:grid-cols-2 lg:divide-x lg:divide-slate-300 items-start">
-                    <!-- 左半邊：上午班 (09:00 - 12:00) -->
                     <div class="min-w-0"
                         ondragover="handleShiftContainerDragOver(event, 'morning')"
                         ondragleave="handleShiftContainerDragLeave(event)"
@@ -436,12 +422,9 @@
                             </h3>
                             <span class="text-[10px] font-medium text-sky-700">主題 09-10 · 主課 10-12</span>
                         </div>
-                        <div id="morning-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors">
-                            <!-- 上午班雙欄卡片列表由 JS 動態產生 -->
-                        </div>
+                        <div id="morning-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors"></div>
                     </div>
 
-                    <!-- 右半邊：下午班 (12:00 - 15:00) -->
                     <div class="min-w-0 border-t border-slate-200 lg:border-t-0"
                         ondragover="handleShiftContainerDragOver(event, 'afternoon')"
                         ondragleave="handleShiftContainerDragLeave(event)"
@@ -453,9 +436,7 @@
                             </h3>
                             <span class="text-[10px] font-medium text-violet-700">主題 12-13 · 主課 13-15</span>
                         </div>
-                        <div id="afternoon-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors">
-                            <!-- 下午班雙欄卡片列表由 JS 動態產生 -->
-                        </div>
+                        <div id="afternoon-classes-container" class="p-2 grid grid-cols-1 xl:grid-cols-2 gap-2 min-h-[80px] transition-colors"></div>
                     </div>
                 </div>
             </div>
@@ -496,9 +477,7 @@
                         <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
                         主課（當代中文課程 第一冊～第六冊）
                     </h3>
-                    <div id="exp-main-books-container" class="w-full overflow-x-auto custom-scrollbar pb-2">
-                        <!-- 由 JS 動態產生 -->
-                    </div>
+                    <div id="exp-main-books-container" class="w-full overflow-x-auto custom-scrollbar pb-2"></div>
                 </div>
 
                 <!-- 主題課：Level 1 ~ 12 -->
@@ -513,9 +492,7 @@
                             <button type="button" onclick="selectAllThemeLevels(false)" class="px-2.5 py-1 text-xs font-semibold rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200">全部清除</button>
                         </div>
                     </div>
-                    <div id="exp-theme-levels-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                        <!-- 由 JS 動態產生 -->
-                    </div>
+                    <div id="exp-theme-levels-container" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
                 </div>
 
                 <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -536,7 +513,7 @@
                     </h3>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="p-4 rounded-xl bg-indigo-50/50 border border-indigo-100 space-y-2.5">
-                            <div class="text-xs font-bold text-indigo-900">主課查詢：選擇冊別（可進一步指定課數）</div>
+                            <div class="text-xs font-bold text-indigo-900">主課查詢：選擇冊別與查詢範圍</div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <select id="exp-filter-book" onchange="updateExpFilterLessons()"
                                     class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
@@ -548,28 +525,50 @@
                                     <option value="B5">第五冊 (B5)</option>
                                     <option value="B6">第六冊 (B6)</option>
                                 </select>
-                                <select id="exp-filter-lesson" onchange="renderExperienceQueryResults()"
+                                <select id="exp-filter-mode" onchange="onExpFilterModeChange()"
                                     class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
-                                    <option value="">整冊任一課</option>
+                                    <option value="all">整冊</option>
+                                    <option value="single">單一課</option>
+                                    <option value="range">自訂範圍</option>
                                 </select>
-                                <button type="button" onclick="clearExpQuery()"
+                                <select id="exp-filter-lesson" onchange="renderExpBookQueryResults()"
+                                    class="hidden px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    <option value="">-- 選擇課數 --</option>
+                                </select>
+                                <div id="exp-filter-range-wrap" class="hidden flex items-center gap-1.5">
+                                    <select id="exp-filter-from" onchange="renderExpBookQueryResults()"
+                                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    </select>
+                                    <span class="text-xs font-bold text-slate-500">～</span>
+                                    <select id="exp-filter-to" onchange="renderExpBookQueryResults()"
+                                        class="px-2.5 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-indigo-500 outline-none">
+                                    </select>
+                                </div>
+                                <button type="button" onclick="clearExpBookQuery()"
                                     class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors">
                                     清除
                                 </button>
+                            </div>
+                            <div id="exp-book-query-results" class="p-3 rounded-lg bg-white border border-indigo-100 text-xs text-slate-500">
+                                請選擇冊別與範圍（整冊／單一課／自訂範圍）以查詢教過主課的老師。
                             </div>
                         </div>
                         <div class="p-4 rounded-xl bg-violet-50/50 border border-violet-100 space-y-2.5">
                             <div class="text-xs font-bold text-violet-900">主題課查詢：選擇 Level</div>
                             <div class="flex flex-wrap items-center gap-2">
-                                <select id="exp-filter-level" onchange="renderExperienceQueryResults()"
+                                <select id="exp-filter-level" onchange="renderExpLevelQueryResults()"
                                     class="px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-semibold focus:ring-2 focus:ring-violet-500 outline-none">
                                     <option value="">-- 選擇 Level --</option>
                                 </select>
+                                <button type="button" onclick="clearExpLevelQuery()"
+                                    class="px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-lg transition-colors">
+                                    清除
+                                </button>
+                            </div>
+                            <div id="exp-level-query-results" class="p-3 rounded-lg bg-white border border-violet-100 text-xs text-slate-500">
+                                請選擇 Level 以查詢教過主題課的老師。
                             </div>
                         </div>
-                    </div>
-                    <div id="exp-query-results" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-500">
-                        請選擇上方冊別（及課數）或主題課 Level，系統將立即列出教過的老師。
                     </div>
                 </div>
             </div>
@@ -607,6 +606,36 @@
     </footer>
 
     <!-- ==================== Modals ==================== -->
+
+    <!-- 排課拖曳分配分頁密碼鎖 Modal -->
+    <div id="assign-password-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+        <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-sm overflow-hidden">
+            <div class="p-6 space-y-4">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">排課拖曳分配 — 密碼驗證</h3>
+                        <p class="text-xs text-slate-500 mt-0.5">請輸入密碼以進入此分頁</p>
+                    </div>
+                </div>
+                <div>
+                    <input type="password" id="assign-password-input" placeholder="請輸入密碼"
+                        class="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none">
+                    <p id="assign-password-error" class="hidden text-xs text-rose-600 font-medium mt-1.5">密碼錯誤，請重新輸入</p>
+                </div>
+            </div>
+            <div class="px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2.5">
+                <button type="button" onclick="closeModal('assign-password-modal')" class="px-4 py-2 text-sm font-semibold text-slate-600 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition-colors">
+                    取消
+                </button>
+                <button type="button" id="assign-password-submit-btn" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors">
+                    進入
+                </button>
+            </div>
+        </div>
+    </div>
 
     <!-- 時段詳細名單 Modal -->
     <div id="slot-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
@@ -857,7 +886,8 @@
         // 1. 常數與狀態設定
         // -------------------------------------------------------------------
         const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbzmXXMFImGJSeSIEsuklVHPQrDFEUKsNA3URth8UBZ2U_cUyc8WC070OeK4SIfbwc0wog/exec';
-        const ADMIN_PASSWORD = '1234'; // 管理員刪除密碼（可自行修改）
+        const ADMIN_PASSWORD = '1234';
+        const ASSIGN_TAB_PASSWORD = '6500';
         const EXPECTED_LIST_STORAGE_KEY = 'teacher_schedule_expected_list';
         const CLASSES_STORAGE_KEY = 'teacher_schedule_classes';
         const ASSIGNMENTS_STORAGE_KEY = 'teacher_schedule_assignments';
@@ -915,11 +945,13 @@
         let assignments = {};
         let currentDragData = null;
         let currentClassDragId = null;
+        let isAssignTabUnlocked = false;
 
-        // 教學程度調查狀態
         let experienceRecords = [];
         let currentExpBooks = { B1: [], B2: [], B3: [], B4: [], B5: [], B6: [] };
         let currentExpLevels = [];
+        let currentExpBookNotes = { B1: '', B2: '', B3: '', B4: '', B5: '', B6: '' };
+        let currentExpLevelNotes = {};
 
         try {
             const saved = localStorage.getItem(EXPECTED_LIST_STORAGE_KEY);
@@ -1000,15 +1032,11 @@
             }
         }
 
-        // -------------------------------------------------------------------
-        // 2.1 雲端同步：排課拖曳分配 & 教學程度調查
-        // -------------------------------------------------------------------
         async function fetchCloudAllData() {
             try {
                 const res = await fetch(GAS_API_URL + '?type=all&t=' + Date.now(), { redirect: 'follow' });
                 if (!res.ok) return;
                 const data = await res.json();
-                // 向下相容：若後端仍是舊版陣列格式則略過
                 if (!data || Array.isArray(data)) return;
 
                 if (Array.isArray(data.classes) && data.classes.length > 0) {
@@ -1061,7 +1089,7 @@
                     method: 'POST',
                     headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify({
-                        action: action, // 'saveExperience' | 'deleteExperience'
+                        action: action,
                         ...payload
                     }),
                     redirect: 'follow'
@@ -1536,7 +1564,12 @@
                         <td class="px-6 py-3.5 text-xs text-slate-500 whitespace-nowrap">
                             ${formatTimestamp(t.updatedAt)}
                         </td>
-                        <td class="px-6 py-3.5 text-right whitespace-nowrap">
+                        <td class="px-6 py-3.5 text-right whitespace-nowrap space-x-1.5">
+                            <button type="button" onclick="editTeacherSchedule('${safeName}')"
+                                class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors">
+                                <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                                編輯
+                            </button>
                             <button type="button" onclick="confirmDeleteTeacher('${safeName}')"
                                 class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-lg transition-colors">
                                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
@@ -1622,6 +1655,21 @@
             }).join('');
 
             openModal('teacher-detail-modal');
+        };
+
+        window.editTeacherSchedule = function(name) {
+            const teacher = teachersData.find(t => t.name === name);
+            if (!teacher) return;
+
+            document.getElementById('teacher-name').value = teacher.name;
+            document.getElementById('teacher-note').value = teacher.note || '';
+            slotStates = { ...(teacher.slots || {}) };
+
+            closeModal('teacher-detail-modal');
+            activateTab('input');
+            renderInputGrid();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast(`已載入「${name}」的排課時間，修改後按下確認送出即可更新`, 'info');
         };
 
         window.confirmDeleteTeacher = function(name) {
@@ -1719,9 +1767,9 @@
         };
 
         // -------------------------------------------------------------------
-        // 6. 頁籤切換
+        // 6. 頁籤切換（含排課拖曳分配密碼鎖）
         // -------------------------------------------------------------------
-        window.switchTab = function(tab) {
+        function activateTab(tab) {
             document.getElementById('view-input').classList.toggle('hidden', tab !== 'input');
             document.getElementById('view-overview').classList.toggle('hidden', tab !== 'overview');
             document.getElementById('view-assign').classList.toggle('hidden', tab !== 'assign');
@@ -1749,10 +1797,41 @@
             if (tab === 'assign') renderAssignView();
             if (tab === 'experience') renderExperienceView();
             lucide.createIcons();
+        }
+
+        window.switchTab = function(tab) {
+            if (tab === 'assign' && !isAssignTabUnlocked) {
+                const input = document.getElementById('assign-password-input');
+                const errorMsg = document.getElementById('assign-password-error');
+                const submitBtn = document.getElementById('assign-password-submit-btn');
+
+                input.value = '';
+                errorMsg.classList.add('hidden');
+                openModal('assign-password-modal');
+                setTimeout(() => input.focus(), 50);
+
+                const verify = () => {
+                    if (input.value !== ASSIGN_TAB_PASSWORD) {
+                        errorMsg.classList.remove('hidden');
+                        input.focus();
+                        return;
+                    }
+                    isAssignTabUnlocked = true;
+                    closeModal('assign-password-modal');
+                    activateTab('assign');
+                };
+
+                submitBtn.onclick = verify;
+                input.onkeydown = (e) => {
+                    if (e.key === 'Enter') verify();
+                };
+                return;
+            }
+            activateTab(tab);
         };
 
         // -------------------------------------------------------------------
-        // 7. 排課拖曳分配功能（原版完整保留）
+        // 7. 排課拖曳分配功能
         // -------------------------------------------------------------------
         function saveClassesToStorage() {
             try { localStorage.setItem(CLASSES_STORAGE_KEY, JSON.stringify(classesList)); } catch (e) {}
@@ -2466,7 +2545,7 @@
         };
 
         // -------------------------------------------------------------------
-        // 8. 教學程度調查分頁邏輯（完整保留最新單行橫排與反查功能）
+        // 8. 教學程度調查分頁邏輯
         // -------------------------------------------------------------------
         function saveExperienceToStorage() {
             try { localStorage.setItem(EXPERIENCE_STORAGE_KEY, JSON.stringify(experienceRecords)); } catch (e) {}
@@ -2503,6 +2582,15 @@
                         <td class="py-2 pr-3 pl-1 whitespace-nowrap align-middle w-16"><button type="button" onclick="toggleWholeBook('${book.id}')" class="px-2 py-0.5 text-[10px] font-semibold rounded border transition-colors whitespace-nowrap ${isAllSelected ? c.btnAll : c.btnAllIdle}">${isAllSelected ? '取消' : '整冊'}</button></td>
                         ${lessonsHtml}
                     </tr>
+                    <tr class="border-b last:border-b-0 ${c.row}">
+                        <td colspan="18" class="px-3 pb-2 pt-0.5">
+                            <input type="text"
+                                value="${escapeHtml(currentExpBookNotes[book.id] || '')}"
+                                oninput="currentExpBookNotes['${book.id}'] = this.value"
+                                placeholder="${book.label} 備註（選填）..."
+                                class="w-full px-2.5 py-1 text-[11px] bg-white/85 border border-slate-200 focus:bg-white focus:border-indigo-400 rounded-md outline-none transition-colors placeholder:text-slate-400">
+                        </td>
+                    </tr>
                 `;
             }).join('');
 
@@ -2511,16 +2599,24 @@
             levelsContainer.innerHTML = THEME_LEVELS.map(lv => {
                 const checked = currentExpLevels.includes(lv.id);
                 return `
-                    <button type="button" onclick="toggleExpLevel('${lv.id}')"
-                        class="p-3 rounded-xl border-2 text-left transition-all flex items-center justify-between gap-2 ${checked ? 'border-violet-500 bg-violet-50 text-violet-950 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300'}">
-                        <div>
-                            <div class="text-sm font-bold">${lv.label}</div>
-                            <div class="text-xs opacity-75 mt-0.5">${lv.range}</div>
-                        </div>
-                        <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${checked ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-300 bg-slate-50'}">
-                            ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
-                        </div>
-                    </button>
+                    <div class="p-3 rounded-xl border-2 transition-all space-y-2 ${checked ? 'border-violet-500 bg-violet-50 text-violet-950 shadow-sm' : 'border-slate-200 bg-white text-slate-700 hover:border-violet-300'}">
+                        <button type="button" onclick="toggleExpLevel('${lv.id}')"
+                            class="w-full text-left flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-sm font-bold">${lv.label}</div>
+                                <div class="text-xs opacity-75 mt-0.5">${lv.range}</div>
+                            </div>
+                            <div class="w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${checked ? 'bg-violet-600 border-violet-600 text-white' : 'border-slate-300 bg-slate-50'}">
+                                ${checked ? '<i data-lucide="check" class="w-3.5 h-3.5"></i>' : ''}
+                            </div>
+                        </button>
+                        <input type="text"
+                            value="${escapeHtml(currentExpLevelNotes[lv.id] || '')}"
+                            oninput="currentExpLevelNotes['${lv.id}'] = this.value"
+                            onclick="event.stopPropagation()"
+                            placeholder="${lv.label} 備註（選填）..."
+                            class="w-full px-2.5 py-1 text-[11px] bg-white/90 border border-slate-200 focus:bg-white focus:border-violet-400 rounded-md outline-none transition-colors placeholder:text-slate-400">
+                    </div>
                 `;
             }).join('');
 
@@ -2580,6 +2676,8 @@
             document.getElementById('exp-teacher-note').value = '';
             currentExpBooks = { B1: [], B2: [], B3: [], B4: [], B5: [], B6: [] };
             currentExpLevels = [];
+            currentExpBookNotes = { B1: '', B2: '', B3: '', B4: '', B5: '', B6: '' };
+            currentExpLevelNotes = {};
             renderExperienceView();
         };
 
@@ -2595,6 +2693,8 @@
                 note,
                 books: JSON.parse(JSON.stringify(currentExpBooks)),
                 levels: [...currentExpLevels],
+                bookNotes: { ...currentExpBookNotes },
+                levelNotes: { ...currentExpLevelNotes },
                 updatedAt: Date.now()
             };
             const idx = experienceRecords.findIndex(r => r.name === name);
@@ -2654,64 +2754,156 @@
         window.updateExpFilterLessons = function() {
             const bookId = document.getElementById('exp-filter-book')?.value || '';
             const lessonSelect = document.getElementById('exp-filter-lesson');
-            if (!lessonSelect) return;
-            lessonSelect.innerHTML = '<option value="">整冊任一課</option>';
+            const fromSelect = document.getElementById('exp-filter-from');
+            const toSelect = document.getElementById('exp-filter-to');
+            if (!lessonSelect || !fromSelect || !toSelect) return;
+
+            lessonSelect.innerHTML = '';
+            fromSelect.innerHTML = '';
+            toSelect.innerHTML = '';
+
             const book = MAIN_BOOKS.find(b => b.id === bookId);
             if (book) {
                 for (let i = 1; i <= book.lessons; i++) {
-                    const opt = document.createElement('option');
-                    opt.value = String(i);
-                    opt.textContent = `第 ${i} 課 (L${i})`;
-                    lessonSelect.appendChild(opt);
+                    const opt1 = document.createElement('option');
+                    opt1.value = String(i);
+                    opt1.textContent = `第 ${i} 課 (L${i})`;
+                    lessonSelect.appendChild(opt1);
+
+                    const opt2 = document.createElement('option');
+                    opt2.value = String(i);
+                    opt2.textContent = `L${i}`;
+                    fromSelect.appendChild(opt2);
+
+                    const opt3 = document.createElement('option');
+                    opt3.value = String(i);
+                    opt3.textContent = `L${i}`;
+                    toSelect.appendChild(opt3);
                 }
+                fromSelect.value = '1';
+                toSelect.value = String(book.lessons);
             }
-            renderExperienceQueryResults();
+            onExpFilterModeChange();
         };
 
-        window.clearExpQuery = function() {
+        window.onExpFilterModeChange = function() {
+            const bookId = document.getElementById('exp-filter-book')?.value || '';
+            const mode = document.getElementById('exp-filter-mode')?.value || 'all';
+            const lessonSelect = document.getElementById('exp-filter-lesson');
+            const rangeWrap = document.getElementById('exp-filter-range-wrap');
+
+            if (lessonSelect) lessonSelect.classList.toggle('hidden', !bookId || mode !== 'single');
+            if (rangeWrap) rangeWrap.classList.toggle('hidden', !bookId || mode !== 'range');
+            renderExpBookQueryResults();
+        };
+
+        window.clearExpBookQuery = function() {
             document.getElementById('exp-filter-book').value = '';
-            document.getElementById('exp-filter-lesson').innerHTML = '<option value="">整冊任一課</option>';
-            document.getElementById('exp-filter-level').value = '';
-            renderExperienceQueryResults();
+            document.getElementById('exp-filter-mode').value = 'all';
+            document.getElementById('exp-filter-lesson').innerHTML = '<option value="">-- 選擇課數 --</option>';
+            document.getElementById('exp-filter-lesson').classList.add('hidden');
+            document.getElementById('exp-filter-range-wrap').classList.add('hidden');
+            renderExpBookQueryResults();
         };
 
-        window.renderExperienceQueryResults = function() {
-            const resultBox = document.getElementById('exp-query-results');
+        window.clearExpLevelQuery = function() {
+            document.getElementById('exp-filter-level').value = '';
+            renderExpLevelQueryResults();
+        };
+
+        window.renderExpBookQueryResults = function() {
+            const resultBox = document.getElementById('exp-book-query-results');
             if (!resultBox) return;
             const bookId = document.getElementById('exp-filter-book')?.value || '';
+            const mode = document.getElementById('exp-filter-mode')?.value || 'all';
             const lessonVal = document.getElementById('exp-filter-lesson')?.value || '';
-            const levelId = document.getElementById('exp-filter-level')?.value || '';
+            const fromVal = Number(document.getElementById('exp-filter-from')?.value || 1);
+            const toVal = Number(document.getElementById('exp-filter-to')?.value || 1);
 
-            if (!bookId && !levelId) {
-                resultBox.innerHTML = '請選擇上方冊別（及課數）或主題課 Level，系統將立即列出教過的老師。';
+            if (!bookId) {
+                resultBox.innerHTML = '請選擇冊別與範圍（整冊／單一課／自訂範圍）以查詢教過主課的老師。';
                 return;
             }
-            const matched = experienceRecords.filter(r => {
-                if (bookId) {
-                    const taught = (r.books && r.books[bookId]) || [];
-                    if (lessonVal ? !taught.includes(Number(lessonVal)) : taught.length === 0) return false;
-                }
-                if (levelId && !(r.levels || []).includes(levelId)) return false;
-                return true;
-            });
 
-            const condParts = [];
-            if (bookId) condParts.push(lessonVal ? `${bookId} L${lessonVal}` : `${bookId}（任一課）`);
-            if (levelId) condParts.push(levelId.replace('L', 'Level '));
+            const book = MAIN_BOOKS.find(b => b.id === bookId);
+            let matched = [];
+            let condText = '';
+
+            if (mode === 'all') {
+                matched = experienceRecords.filter(r => {
+                    const taught = (r.books && r.books[bookId]) || [];
+                    return taught.length > 0;
+                });
+                condText = `${bookId}（整冊任一課）`;
+            } else if (mode === 'single') {
+                const targetLesson = Number(lessonVal);
+                matched = experienceRecords.filter(r => {
+                    const taught = (r.books && r.books[bookId]) || [];
+                    return taught.includes(targetLesson);
+                });
+                condText = `${bookId} L${targetLesson}`;
+            } else if (mode === 'range') {
+                const start = Math.min(fromVal, toVal);
+                const end = Math.max(fromVal, toVal);
+                const required = [];
+                for (let i = start; i <= end; i++) required.push(i);
+                matched = experienceRecords.filter(r => {
+                    const taught = (r.books && r.books[bookId]) || [];
+                    return required.every(n => taught.includes(n));
+                });
+                condText = `${bookId} L${start}～L${end}（皆教過）`;
+            }
 
             if (matched.length === 0) {
-                resultBox.innerHTML = `<span class="text-slate-600">條件：<strong>${condParts.join(' ＋ ')}</strong> — 目前尚無符合的老師紀錄。</span>`;
+                resultBox.innerHTML = `<span class="text-slate-600">條件：<strong>${condText}</strong> — 目前尚無符合的老師紀錄。</span>`;
                 return;
             }
             resultBox.innerHTML = `
                 <div class="space-y-2">
-                    <div class="text-xs font-bold text-slate-700">條件：${condParts.join(' ＋ ')} — 共找到 <span class="text-indigo-600">${matched.length}</span> 位老師：</div>
-                    <div class="flex flex-wrap gap-2">
-                        ${matched.map(r => `<button type="button" onclick="openExperienceDetailModal('${escapeJsString(r.name)}')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 hover:bg-indigo-50 text-xs font-bold shadow-sm transition-colors"><i data-lucide="user-check" class="w-3.5 h-3.5"></i>${escapeHtml(r.name)}</button>`).join('')}
+                    <div class="text-xs font-bold text-indigo-900">條件：${condText} — 共找到 <span class="text-indigo-600">${matched.length}</span> 位老師：</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${matched.map(r => `<button type="button" onclick="openExperienceDetailModal('${escapeJsString(r.name)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-100 text-xs font-bold transition-colors"><i data-lucide="user-check" class="w-3 h-3"></i>${escapeHtml(r.name)}</button>`).join('')}
                     </div>
                 </div>
             `;
             lucide.createIcons();
+        };
+
+        window.renderExpLevelQueryResults = function() {
+            const resultBox = document.getElementById('exp-level-query-results');
+            if (!resultBox) return;
+            const levelId = document.getElementById('exp-filter-level')?.value || '';
+
+            if (!levelId) {
+                resultBox.innerHTML = '請選擇 Level 以查詢教過主題課的老師。';
+                return;
+            }
+            const matched = experienceRecords.filter(r => (r.levels || []).includes(levelId));
+            const condText = levelId.replace('L', 'Level ');
+
+            if (matched.length === 0) {
+                resultBox.innerHTML = `<span class="text-slate-600">條件：<strong>${condText}</strong> — 目前尚無符合的老師紀錄。</span>`;
+                return;
+            }
+            resultBox.innerHTML = `
+                <div class="space-y-2">
+                    <div class="text-xs font-bold text-violet-900">條件：${condText} — 共找到 <span class="text-violet-600">${matched.length}</span> 位老師：</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        ${matched.map(r => `<button type="button" onclick="openExperienceDetailModal('${escapeJsString(r.name)}')" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-violet-50 border border-violet-200 text-violet-700 hover:bg-violet-100 text-xs font-bold transition-colors"><i data-lucide="user-check" class="w-3 h-3"></i>${escapeHtml(r.name)}</button>`).join('')}
+                    </div>
+                </div>
+            `;
+            lucide.createIcons();
+        };
+
+        window.renderExperienceQueryResults = function() {
+            renderExpBookQueryResults();
+            renderExpLevelQueryResults();
+        };
+
+        window.clearExpQuery = function() {
+            clearExpBookQuery();
+            clearExpLevelQuery();
         };
 
         window.openExperienceDetailModal = function(name) {
@@ -2730,11 +2922,12 @@
             const booksHtml = MAIN_BOOKS.map(b => {
                 const taught = (record.books && record.books[b.id]) || [];
                 const lessonsText = taught.length === 0 ? '<span class="text-slate-400">未勾選</span>' : (taught.length === b.lessons ? `<span class="font-bold">整冊皆教過 (${b.lessons} 課)</span>` : taught.map(n => `L${n}`).join('、'));
-                return `<div class="flex items-center gap-2 text-xs px-2.5 py-1.5 rounded-lg border ${MODAL_BOOK_COLORS[b.id]}"><span class="font-bold w-24 shrink-0">${b.label}</span><span class="flex-1">${lessonsText}</span></div>`;
+                const bNote = (record.bookNotes && record.bookNotes[b.id]) ? `<div class="mt-1 text-[11px] opacity-80">備註：${escapeHtml(record.bookNotes[b.id])}</div>` : '';
+                return `<div class="text-xs px-2.5 py-1.5 rounded-lg border ${MODAL_BOOK_COLORS[b.id]}"><div class="flex items-center gap-2"><span class="font-bold w-24 shrink-0">${b.label}</span><span class="flex-1">${lessonsText}</span></div>${bNote}</div>`;
             }).join('');
             const levelsHtml = (record.levels || []).length === 0
                 ? '<span class="text-xs text-slate-400">未勾選任何主題課 Level</span>'
-                : `<div class="flex flex-wrap gap-1.5">${record.levels.map(id => { const lv = THEME_LEVELS.find(l => l.id === id); return `<span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold">${lv ? `${lv.label}（${lv.range}）` : id}</span>`; }).join('')}</div>`;
+                : `<div class="flex flex-wrap gap-1.5">${record.levels.map(id => { const lv = THEME_LEVELS.find(l => l.id === id); const lNote = (record.levelNotes && record.levelNotes[id]) ? ` — 備註：${escapeHtml(record.levelNotes[id])}` : ''; return `<span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold">${lv ? `${lv.label}（${lv.range}）` : id}${lNote}</span>`; }).join('')}</div>`;
             document.getElementById('exp-modal-content').innerHTML = `
                 ${record.note ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"><strong>備註：</strong>${escapeHtml(record.note)}</div>` : ''}
                 <div class="space-y-2"><h4 class="text-xs font-bold text-indigo-800 uppercase tracking-wider">主課（當代中文課程）</h4><div class="space-y-1.5">${booksHtml}</div></div>
@@ -2751,6 +2944,8 @@
             document.getElementById('exp-teacher-note').value = record.note || '';
             currentExpBooks = JSON.parse(JSON.stringify(record.books || { B1: [], B2: [], B3: [], B4: [], B5: [], B6: [] }));
             currentExpLevels = [...(record.levels || [])];
+            currentExpBookNotes = { B1: '', B2: '', B3: '', B4: '', B5: '', B6: '', ...(record.bookNotes || {}) };
+            currentExpLevelNotes = { ...(record.levelNotes || {}) };
             renderExperienceView();
             window.scrollTo({ top: 0, behavior: 'smooth' });
             showToast(`已載入「${name}」的紀錄供編輯`, 'info');
@@ -2855,7 +3050,7 @@
             return String(str).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
         }
 
-        ['slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal', 'remove-teacher-modal', 'exp-detail-modal'].forEach(id => {
+        ['assign-password-modal', 'slot-detail-modal', 'teacher-detail-modal', 'admin-password-modal', 'class-modal', 'remove-teacher-modal', 'exp-detail-modal'].forEach(id => {
             document.getElementById(id)?.addEventListener('click', (e) => {
                 if (e.target.id === id) closeModal(id);
             });
