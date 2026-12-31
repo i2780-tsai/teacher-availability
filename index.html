@@ -3073,7 +3073,8 @@
             }
             tbody.innerHTML = experienceRecords.map(r => {
                 const safeName = escapeJsString(r.name);
-                const levelText = (r.levels || []).length ? r.levels.map(id => id.replace('L', 'Lv')).join('、') : '-';
+                const sortedLevels = [...(r.levels || [])].sort((a, b) => Number(String(a).replace(/\D/g, '')) - Number(String(b).replace(/\D/g, '')));
+                const levelText = sortedLevels.length ? sortedLevels.map(id => id.replace('L', 'Lv')).join('、') : '-';
                 return `
                     <tr class="hover:bg-slate-50/80 transition-colors">
                         <td class="px-6 py-3.5 font-bold">
@@ -3265,14 +3266,15 @@
             document.querySelector('#exp-modal-title span').textContent = `${record.name} 的教學程度紀錄`;
             document.getElementById('exp-modal-subtitle').textContent = `最後更新：${formatTimestamp(record.updatedAt)}（唯讀檢視）`;
             const booksHtml = MAIN_BOOKS.map(b => {
-                const taught = (record.books && record.books[b.id]) || [];
+                const taught = [...((record.books && record.books[b.id]) || [])].sort((a, b) => Number(a) - Number(b));
                 const lessonsText = taught.length === 0 ? '<span class="text-slate-400">未勾選</span>' : (taught.length === b.lessons ? `<span class="font-bold">整冊皆教過 (${b.lessons} 課)</span>` : taught.map(n => `L${n}`).join('、'));
                 const bNote = (record.bookNotes && record.bookNotes[b.id]) ? `<div class="mt-1 text-[11px] opacity-80">備註：${escapeHtml(record.bookNotes[b.id])}</div>` : '';
                 return `<div class="text-xs px-2.5 py-1.5 rounded-lg border ${MODAL_BOOK_COLORS[b.id]}"><div class="flex items-center gap-2"><span class="font-bold w-24 shrink-0">${b.label}</span><span class="flex-1">${lessonsText}</span></div>${bNote}</div>`;
             }).join('');
-            const levelsHtml = (record.levels || []).length === 0
+            const sortedLevels = [...(record.levels || [])].sort((a, b) => Number(String(a).replace(/\D/g, '')) - Number(String(b).replace(/\D/g, '')));
+            const levelsHtml = sortedLevels.length === 0
                 ? '<span class="text-xs text-slate-400">未勾選任何主題課 Level</span>'
-                : `<div class="flex flex-wrap gap-1.5">${record.levels.map(id => { const lv = THEME_LEVELS.find(l => l.id === id); const lNote = (record.levelNotes && record.levelNotes[id]) ? ` — 備註：${escapeHtml(record.levelNotes[id])}` : ''; return `<span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold">${lv ? `${lv.label}（${lv.range}）` : id}${lNote}</span>`; }).join('')}</div>`;
+                : `<div class="flex flex-wrap gap-1.5">${sortedLevels.map(id => { const lv = THEME_LEVELS.find(l => l.id === id); const lNote = (record.levelNotes && record.levelNotes[id]) ? ` — 備註：${escapeHtml(record.levelNotes[id])}` : ''; return `<span class="px-2.5 py-1 rounded-lg bg-violet-50 text-violet-800 border border-violet-200 text-xs font-semibold">${lv ? `${lv.label}（${lv.range}）` : id}${lNote}</span>`; }).join('')}</div>`;
             document.getElementById('exp-modal-content').innerHTML = `
                 ${record.note ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700"><strong>備註：</strong>${escapeHtml(record.note)}</div>` : ''}
                 <div class="space-y-2"><h4 class="text-xs font-bold text-indigo-800 uppercase tracking-wider">主課（當代中文課程）</h4><div class="space-y-1.5">${booksHtml}</div></div>
@@ -3340,14 +3342,15 @@
                 `;
             } else {
                 const bookLines = MAIN_BOOKS.map(b => {
-                    const taught = (rec.books && rec.books[b.id]) || [];
+                    const taught = [...((rec.books && rec.books[b.id]) || [])].sort((a, b) => Number(a) - Number(b));
                     if (taught.length === 0) return '';
                     const text = taught.length === b.lessons ? '全冊' : taught.map(n => `L${n}`).join(', ');
                     return `<div class="flex gap-1.5"><span class="text-amber-300 font-bold shrink-0">${b.id}</span><span class="text-slate-200">${text}</span></div>`;
                 }).filter(Boolean).join('');
 
-                const levelText = (rec.levels || []).length > 0
-                    ? rec.levels.map(id => id.replace('L', 'Lv')).join('、')
+                const sortedLevels = [...(rec.levels || [])].sort((a, b) => Number(String(a).replace(/\D/g, '')) - Number(String(b).replace(/\D/g, '')));
+                const levelText = sortedLevels.length > 0
+                    ? sortedLevels.map(id => id.replace('L', 'Lv')).join('、')
                     : '';
 
                 tip.innerHTML = `
