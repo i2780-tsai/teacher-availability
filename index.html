@@ -881,6 +881,9 @@
     <!-- Toast 通知訊息容器 -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+    <!-- 教師教學程度即時預覽浮動視窗 (Tooltip) -->
+    <div id="teacher-exp-tooltip" class="hidden fixed z-[60] pointer-events-none w-72 max-w-[90vw] bg-slate-900/95 text-white rounded-xl shadow-2xl border border-slate-700 p-3 text-xs space-y-2 backdrop-blur-sm"></div>
+
     <script>
         // -------------------------------------------------------------------
         // 1. 常數與狀態設定
@@ -946,7 +949,7 @@
         let currentDragData = null;
         let currentClassDragId = null;
         let isAssignTabUnlocked = false;
-
+        let pendingSplitSlot = null; // { dayId, classId, role } 用於單日搭班時只套用當天
         let experienceRecords = [];
         let currentExpBooks = { B1: [], B2: [], B3: [], B4: [], B5: [], B6: [] };
         let currentExpLevels = [];
@@ -1872,11 +1875,19 @@
         };
 
         window.openSplitPartnerDay = function(classId, role) {
-            const idx = DAYS.findIndex(d => d.id === currentAssignDay);
-            const nextDay = DAYS[(idx + 1) % DAYS.length];
-            currentAssignDay = nextDay.id;
+            const teacherName = assignments[currentAssignDay]?.[classId]?.[role];
+            if (!teacherName) return;
+            const dayLabel = DAYS.find(d => d.id === currentAssignDay)?.label || '';
+            const roleLabel = role === 'theme' ? '主題課' : '主課';
+
+            // 僅清除當天的原老師（保留其他天不動）
+            assignments[currentAssignDay][classId][role] = '';
+            // 標記此格為單日搭班模式，下次拖入老師時只套用當天
+            pendingSplitSlot = { dayId: currentAssignDay, classId, role };
+
+            saveAssignmentsToStorage();
             renderAssignView();
-            showToast(`已切換至「${nextDay.label}」，請直接將搭班老師拖入該欄位覆蓋`, 'info');
+            showToast(`已先移除「${dayLabel}」的${teacherName}，請直接拖入要搭班的新老師（僅會套用${dayLabel}${roleLabel}）`, 'info');
         };
 
         function renderAssignView() {
@@ -1930,7 +1941,9 @@
                         : 'bg-amber-50 text-amber-800 border-amber-300 hover:bg-amber-100';
                     return `
                         <div draggable="true" ondragstart="handleTeacherDragStart(event, '${safeName}', '', '')"
-                            title="${type === 'avail' ? '可排課' : '有時間但希望休息'}${isAssigned ? '（此時段已安排班級）' : ''}，拖曳至下方班級"
+                            onmouseenter="showTeacherExpTooltip(event, '${safeName}')"
+                            onmousemove="moveTeacherExpTooltip(event)"
+                            onmouseleave="hideTeacherExpTooltip()"
                             class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded border text-[11px] font-bold cursor-grab active:cursor-grabbing select-none transition-all ${cls} ${isAssigned ? 'opacity-40' : ''}">
                             <span>${escapeHtml(t.name)}</span>
                         </div>
@@ -2032,6 +2045,9 @@
                                         class="flex-1 min-w-0 h-6 rounded border border-dashed border-slate-300 bg-slate-50/70 px-1 flex items-center justify-center transition-all overflow-hidden">
                                         ${assignedName ? `
                                             <div draggable="true" ondragstart="handleTeacherDragStart(event, '${safeAssigned}', '${cls.id}', '${role}')"
+                                                onmouseenter="showTeacherExpTooltip(event, '${safeAssigned}')"
+                                                onmousemove="moveTeacherExpTooltip(event)"
+                                                onmouseleave="hideTeacherExpTooltip()"
                                                 class="w-full h-5 flex items-center justify-between gap-0.5 px-1.5 rounded bg-indigo-600 text-white text-[10px] font-bold shadow-sm cursor-grab active:cursor-grabbing leading-none overflow-hidden">
                                                 <span class="truncate">${escapeHtml(assignedName)}</span>
                                                 <button type="button" onclick="removeAssignedTeacher('${cls.id}', '${role}')" title="移除"
@@ -2118,6 +2134,7 @@
         }
 
         window.handleTeacherDragStart = function(e, teacherName, fromClassId, fromRole) {
+            hideTeacherExpTooltip();
             e.stopPropagation();
             currentClassDragId = null;
             currentDragData = { teacherName, fromClassId, fromRole };
@@ -2320,12 +2337,18 @@
             assignments[currentAssignDay][targetClassId][targetRole] = data.teacherName;
             currentDragData = null;
 
+            const isSingleDaySplit = pendingSplitSlot &&
+                pendingSplitSlot.dayId === currentAssignDay &&
+                pendingSplitSlot.classId === targetClassId &&
+                pendingSplitSlot.role === targetRole;
+            if (isSingleDaySplit) pendingSplitSlot = null;
+
             const isFromSameSlot = data.fromClassId === targetClassId && data.fromRole === targetRole;
             const appliedDays = [];
             const skippedDays = [];
             const conflictDays = [];
 
-            if (!isFromSameSlot) {
+            if (!isFromSameSlot && !isSingleDaySplit) {
                 DAYS.forEach(d => {
                     if (d.id === currentAssignDay) {
                         appliedDays.push(d.label);
@@ -2351,7 +2374,9 @@
             saveAssignmentsToStorage();
             renderAssignView();
 
-            if (!isFromSameSlot && (skippedDays.length > 0 || conflictDays.length > 0)) {
+            if (isSingleDaySplit) {
+                showToast(`已將「${data.teacherName}」單獨排入${dayLabel}「${targetClass.name}」的${roleLabel}`, 'success');
+            } else if (!isFromSameSlot && (skippedDays.length > 0 || conflictDays.length > 0)) {
                 const reasons = [];
                 if (skippedDays.length > 0) reasons.push(`不方便：${skippedDays.join('、')}`);
                 if (conflictDays.length > 0) reasons.push(`衝堂：${conflictDays.join('、')}`);
@@ -2962,6 +2987,62 @@
         // -------------------------------------------------------------------
         // 9. 共用工具函式
         // -------------------------------------------------------------------
+        window.showTeacherExpTooltip = function(e, name) {
+            const tip = document.getElementById('teacher-exp-tooltip');
+            if (!tip) return;
+            const rec = experienceRecords.find(r => r.name === name);
+            if (!rec) {
+                tip.innerHTML = `
+                    <div class="font-bold text-indigo-300 border-b border-slate-700 pb-1">${escapeHtml(name)}</div>
+                    <div class="text-slate-400">尚未填寫教學程度調查</div>
+                `;
+            } else {
+                const bookLines = MAIN_BOOKS.map(b => {
+                    const taught = (rec.books && rec.books[b.id]) || [];
+                    if (taught.length === 0) return '';
+                    const text = taught.length === b.lessons ? '全冊' : taught.map(n => `L${n}`).join(', ');
+                    return `<div class="flex gap-1.5"><span class="text-amber-300 font-bold shrink-0">${b.id}</span><span class="text-slate-200">${text}</span></div>`;
+                }).filter(Boolean).join('');
+
+                const levelText = (rec.levels || []).length > 0
+                    ? rec.levels.map(id => id.replace('L', 'Lv')).join('、')
+                    : '';
+
+                tip.innerHTML = `
+                    <div class="font-bold text-sm text-white border-b border-slate-700 pb-1">${escapeHtml(name)}</div>
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-bold text-indigo-300 uppercase">主課</div>
+                        <div class="space-y-0.5 text-[11px]">${bookLines || '<span class="text-slate-400">未勾選</span>'}</div>
+                    </div>
+                    <div class="space-y-1">
+                        <div class="text-[10px] font-bold text-violet-300 uppercase">主題課</div>
+                        <div class="text-[11px] text-slate-200">${levelText || '<span class="text-slate-400">未勾選</span>'}</div>
+                    </div>
+                    ${rec.note ? `<div class="text-[11px] text-slate-300 border-t border-slate-700 pt-1">備註：${escapeHtml(rec.note)}</div>` : ''}
+                `;
+            }
+            tip.classList.remove('hidden');
+            moveTeacherExpTooltip(e);
+        };
+
+        window.moveTeacherExpTooltip = function(e) {
+            const tip = document.getElementById('teacher-exp-tooltip');
+            if (!tip || tip.classList.contains('hidden')) return;
+            const pad = 14;
+            let x = e.clientX + pad;
+            let y = e.clientY + pad;
+            const rect = tip.getBoundingClientRect();
+            if (x + rect.width > window.innerWidth - 8) x = Math.max(8, e.clientX - rect.width - pad);
+            if (y + rect.height > window.innerHeight - 8) y = Math.max(8, e.clientY - rect.height - pad);
+            tip.style.left = x + 'px';
+            tip.style.top = y + 'px';
+        };
+
+        window.hideTeacherExpTooltip = function() {
+            const tip = document.getElementById('teacher-exp-tooltip');
+            if (tip) tip.classList.add('hidden');
+        };
+
         function openModal(id) {
             const el = document.getElementById(id);
             el.classList.remove('hidden');
