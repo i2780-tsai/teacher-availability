@@ -67,6 +67,10 @@
 
                 <!-- 頁籤切換 -->
                 <div class="flex flex-wrap bg-slate-100 p-1 rounded-xl self-start sm:self-auto w-full sm:w-auto gap-0.5">
+                    <button id="tab-experience" onclick="switchTab('experience')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
+                        <i data-lucide="book-open-check" class="w-4 h-4"></i>
+                        教學程度調查
+                    </button>
                     <button id="tab-input" onclick="switchTab('input')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all bg-white text-indigo-600 shadow-sm whitespace-nowrap">
                         <i data-lucide="edit-3" class="w-4 h-4"></i>
                         教師填寫時間
@@ -79,10 +83,6 @@
                     <button id="tab-assign" onclick="switchTab('assign')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
                         <i data-lucide="kanban" class="w-4 h-4"></i>
                         排課拖曳分配
-                    </button>
-                    <button id="tab-experience" onclick="switchTab('experience')" class="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold rounded-lg transition-all text-slate-600 hover:text-slate-900 whitespace-nowrap">
-                        <i data-lucide="book-open-check" class="w-4 h-4"></i>
-                        教學程度調查
                     </button>
                 </div>
             </div>
@@ -969,7 +969,7 @@
         let teachersData = [];
         let selectedFilterTeachers = [];
         let expectedTeachersList = [];
-
+        let activeOverviewSlotKey = '';
         let currentAssignDay = 'mon';
         let currentAssignFilter = 'all';
         let classesList = [];
@@ -1519,6 +1519,11 @@
                         else dimClass = 'opacity-30';
                     }
 
+                    const isExpandedCell = activeOverviewSlotKey === key;
+                    if (isExpandedCell) {
+                        highlightClass += ' ring-2 ring-indigo-600 ring-offset-1 shadow-md';
+                    }
+
                     const isDarkBg = (maxCount > 0 && (availCount / maxCount) >= 0.6);
 
                     let countsHtml = `
@@ -1537,9 +1542,9 @@
                     html += `
                         <td class="p-0 align-top">
                             <button type="button" onclick="openSlotDetailModal('${key}')"
-                                class="w-full min-h-[78px] p-2.5 rounded-xl border text-left flex flex-col justify-between gap-2 transition-all hover:shadow-md ${colorClass} ${highlightClass} ${dimClass}">
+                                class="w-full min-h-[104px] p-2.5 rounded-xl border text-left flex flex-col justify-start gap-2 transition-all hover:shadow-md ${colorClass} ${highlightClass} ${dimClass}">
                                 ${countsHtml}
-                                <div class="text-[11px] leading-tight line-clamp-2 opacity-90">
+                                <div class="text-xs leading-snug opacity-95 break-words">
                                     ${cellData.avail.length > 0 ? escapeHtml(cellData.avail.map(t => t.name).join('、')) : '<span class="opacity-50">無人可排</span>'}
                                 </div>
                             </button>
@@ -1549,6 +1554,58 @@
 
                 tr.innerHTML = html;
                 tbody.appendChild(tr);
+
+                // 若此列包含目前點擊展開的時段格子，緊貼於此列「正下方」向下延伸展開
+                if (activeOverviewSlotKey && activeOverviewSlotKey.endsWith('_' + slot.id)) {
+                    const [dayId, slotId] = activeOverviewSlotKey.split('_');
+                    const dayLabel = DAYS.find(d => d.id === dayId)?.label || dayId;
+                    const slotLabel = TIME_SLOTS.find(t => t.id === slotId)?.label || slotId;
+                    const cellData = slotMap[activeOverviewSlotKey] || { avail: [], rest: [] };
+
+                    const renderInlineGroup = (title, list, titleColor, itemClass) => `
+                        <div>
+                            <h4 class="text-xs font-bold uppercase tracking-wider mb-2 ${titleColor}">${title} (${list.length})</h4>
+                            ${list.length === 0 ? '<p class="text-xs text-slate-400 italic">無</p>' : `
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                    ${list.map(t => `
+                                        <div class="p-2.5 rounded-xl border ${itemClass}">
+                                            <div class="font-bold text-sm text-slate-900">${escapeHtml(t.name)}</div>
+                                            ${t.note ? `<div class="text-xs text-slate-600 mt-1">備註：${escapeHtml(t.note)}</div>` : ''}
+                                        </div>
+                                    `).join('')}
+                                </div>
+                            `}
+                        </div>
+                    `;
+
+                    const detailTr = document.createElement('tr');
+                    detailTr.id = 'slot-detail-inline-row';
+                    detailTr.innerHTML = `
+                        <td colspan="6" class="p-0 pt-1 pb-2">
+                            <div class="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 shadow-sm overflow-hidden">
+                                <div class="px-4 sm:px-5 py-3 flex items-center justify-between border-b border-indigo-100 bg-white/80">
+                                    <div>
+                                        <h3 class="text-sm sm:text-base font-bold text-slate-900 flex items-center gap-2">
+                                            <i data-lucide="clock" class="w-4 h-4 text-indigo-600"></i>
+                                            <span>${dayLabel} ${slotLabel} 詳細名單</span>
+                                        </h3>
+                                        <p class="text-xs text-slate-500 mt-0.5">可排課 ${cellData.avail.length} 位 · 有時間但希望休息 ${cellData.rest.length} 位</p>
+                                    </div>
+                                    <button type="button" onclick="closeInlineSlotDetail()"
+                                        class="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-lg transition-colors">
+                                        <i data-lucide="chevron-up" class="w-3.5 h-3.5"></i>
+                                        收合
+                                    </button>
+                                </div>
+                                <div class="p-4 sm:p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
+                                    ${renderInlineGroup('可排課（優先安排）', cellData.avail, 'text-emerald-700', 'bg-emerald-50/90 border-emerald-200')}
+                                    ${renderInlineGroup('有時間但希望休息（備用時段）', cellData.rest, 'text-amber-700', 'bg-amber-50/90 border-amber-200')}
+                                </div>
+                            </div>
+                        </td>
+                    `;
+                    tbody.appendChild(detailTr);
+                }
             });
         }
 
@@ -1613,43 +1670,23 @@
         }
 
         window.openSlotDetailModal = function(key) {
-            const [dayId, slotId] = key.split('_');
-            const dayLabel = DAYS.find(d => d.id === dayId)?.label || dayId;
-            const slotLabel = TIME_SLOTS.find(t => t.id === slotId)?.label || slotId;
+            // 若再次點擊已展開的同一個時段格子，則收回面板
+            if (activeOverviewSlotKey === key) {
+                closeInlineSlotDetail();
+                return;
+            }
 
-            document.getElementById('slot-modal-title').textContent = `${dayLabel} ${slotLabel} 詳細名單`;
+            activeOverviewSlotKey = key;
+            updateOverviewUI();
+            const rowEl = document.getElementById('slot-detail-inline-row');
+            if (rowEl) {
+                rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        };
 
-            const avail = [];
-            const rest = [];
-            teachersData.forEach(t => {
-                const state = t.slots[key] || 0;
-                if (state === 1) avail.push(t);
-                else if (state === 2) rest.push(t);
-            });
-
-            document.getElementById('slot-modal-subtitle').textContent = `可排課 ${avail.length} 位 · 有時間但希望休息 ${rest.length} 位`;
-
-            const renderGroup = (title, list, titleColor, itemClass) => `
-                <div>
-                    <h4 class="text-xs font-bold uppercase tracking-wider mb-2 ${titleColor}">${title} (${list.length})</h4>
-                    ${list.length === 0 ? '<p class="text-xs text-slate-400 italic">無</p>' : `
-                        <div class="space-y-2">
-                            ${list.map(t => `
-                                <div class="p-3 rounded-xl border ${itemClass}">
-                                    <div class="font-bold text-sm text-slate-900">${escapeHtml(t.name)}</div>
-                                    ${t.note ? `<div class="text-xs text-slate-600 mt-1">備註：${escapeHtml(t.note)}</div>` : ''}
-                                </div>
-                            `).join('')}
-                        </div>
-                    `}
-                </div>
-            `;
-
-            document.getElementById('slot-modal-content').innerHTML =
-                renderGroup('可排課（優先安排）', avail, 'text-emerald-700', 'bg-emerald-50/70 border-emerald-200') +
-                renderGroup('有時間但希望休息（備用時段）', rest, 'text-amber-700', 'bg-amber-50/70 border-amber-200');
-
-            openModal('slot-detail-modal');
+        window.closeInlineSlotDetail = function() {
+            activeOverviewSlotKey = '';
+            updateOverviewUI();
         };
 
         window.openTeacherDetailModal = function(name) {
